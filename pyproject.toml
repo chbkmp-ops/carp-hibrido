@@ -1,0 +1,12 @@
+[project]
+name = "carpmh"
+version = "0.1.0"
+description = "Metaheurísticas híbridas con aprendizaje por refuerzo para CARP en huertos en hilera"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pandas"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

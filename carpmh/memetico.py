@@ -1,0 +1,191 @@
+"""Algoritmo memético para CARP con selección de operadores intercambiable.
+
+Esquema basado en Lacomme, Prins y Ramdane-Chérif (2004): población de tours
+gigantes sin duplicados de costo, cruce OX, evaluación por ``split`` y
+búsqueda local aplicada con probabilidad ``p_bl``. La diferencia es que la
+búsqueda local es un episodio de decisiones: en cada paso un *selector*
+(fijo, aleatorio, ruleta o Q-learning) elige qué operador aplicar, y recibe
+como recompensa la mejora relativa del costo, r = (C_antes - C_despues) / C_antes.
+
+La parada es por presupuesto de evaluaciones de ``split``, igual para todas
+las variantes, para que la comparación sea justa.
+"""
+
+from __future__ import annotations
+
+import random
+import time
+from dataclasses import dataclass, field
+
+from .instancia import Instancia
+from .operadores import OPERADORES
+from .selectores import SELECTORES, Selector
+from .solucion import Evaluador, Solucion
+
+
+@dataclass
+class Parametros:
+    tam_poblacion: int = 30
+    p_bl: float = 0.5            # probabilidad de búsqueda local por hijo
+    pasos_bl: int = 8            # decisiones del selector por episodio de búsqueda local
+    muestras: int = 10           # movimientos evaluados por aplicación de operador
+    presupuesto: int = 50_000    # evaluaciones de split
+    torneo: int = 2
+    ventana_tendencia: int = 10
+    # Con orientacion_optima, split decide los sentidos y la inversión no aporta;
+    # sin ella, conviene agregar "inversion" a la lista de operadores.
+    orientacion_optima: bool = True
+    operadores: tuple[str, ...] = ("insercion", "intercambio", "dos_opt", "or_opt")
+
+
+@dataclass
+class Resultado:
+    mejor: Solucion
+    historia: list[tuple[int, float]]  # (evaluaciones, mejor costo) en cada mejora
+    usos: dict[str, int]
+    n_eval: int
+    segundos: float
+    selector: str
+    semilla: int
+    extra: dict = field(default_factory=dict)
+
+
+class Telemetria:
+    """Construye el estado discreto del selector a partir de la búsqueda."""
+
+    def __init__(self, ventana: int):
+        self.ventana = ventana
+        self.recompensas: list[float] = []
+
+    def registrar(self, r: float) -> None:
+        self.recompensas.append(r)
+        if len(self.recompensas) > self.ventana:
+            self.recompensas.pop(0)
+
+    def estado(self, n_eval: int, presupuesto: int, costos_pob: list[float]) -> int:
+        fase = min(2, int(3 * n_eval / presupuesto))
+        if self.recompensas:
+            media = sum(self.recompensas) / len(self.recompensas)
+            tendencia = 2 if media > 1e-3 else (1 if media > 0 else 0)
+        else:
+            tendencia = 1
+        diversidad = 1 if len(set(round(c, 6) for c in costos_pob)) >= 0.5 * len(costos_pob) else 0
+        return fase * 6 + tendencia * 2 + diversidad
+
+
+def tour_vecino_mas_cercano(inst: Instancia, rng: random.Random) -> list[int]:
+    """Tour gigante goloso: siempre la tarea no servida más cercana."""
+    d = inst.dist
+    pendientes = set(range(inst.n_tareas))
+    pos = inst.deposito
+    tour = []
+    while pendientes:
+        mejor, mejor_d = None, float("inf")
+        for t in pendientes:
+            for a in (2 * t, 2 * t + 1):
+                dd = d[pos, inst.inicio[a]] + 1e-9 * rng.random()
+                if dd < mejor_d:
+                    mejor, mejor_d = a, dd
+        tour.append(mejor)
+        pendientes.discard(mejor >> 1)
+        pos = inst.fin[mejor]
+    return tour
+
+
+def tour_aleatorio(inst: Instancia, rng: random.Random) -> list[int]:
+    tareas = list(range(inst.n_tareas))
+    rng.shuffle(tareas)
+    return [2 * t + rng.randrange(2) for t in tareas]
+
+
+def cruce_ox(p1: list[int], p2: list[int], rng: random.Random) -> list[int]:
+    """Cruce de orden (OX) sobre tareas; los sentidos vienen de cada padre."""
+    n = len(p1)
+    i, j = sorted(rng.sample(range(n), 2))
+    hijo = [None] * n
+    hijo[i : j + 1] = p1[i : j + 1]
+    usadas = {a >> 1 for a in p1[i : j + 1]}
+    resto = [a for a in p2[j + 1 :] + p2[: j + 1] if (a >> 1) not in usadas]
+    k = 0
+    for pos in list(range(j + 1, n)) + list(range(0, i)):
+        hijo[pos] = resto[k]
+        k += 1
+    return hijo
+
+
+def resolver(
+    inst: Instancia,
+    selector: str | Selector = "qlearning",
+    semilla: int = 0,
+    params: Parametros | None = None,
+    **kw_selector,
+) -> Resultado:
+    p = params or Parametros()
+    rng = random.Random(semilla)
+    ev = Evaluador(inst, p.orientacion_optima)
+    ops = [OPERADORES[o] for o in p.operadores]
+    if isinstance(selector, str):
+        sel = SELECTORES[selector](len(ops), rng, **kw_selector)
+    else:
+        sel = selector
+    tele = Telemetria(p.ventana_tendencia)
+    t0 = time.perf_counter()
+
+    # --- Población inicial sin costos duplicados
+    pob: list[tuple[float, list[int]]] = []
+    costos_vistos: set[float] = set()
+    intentos = 0
+    while len(pob) < p.tam_poblacion and intentos < 50 * p.tam_poblacion:
+        intentos += 1
+        t = tour_vecino_mas_cercano(inst, rng) if not pob else tour_aleatorio(inst, rng)
+        c = ev.costo(t)
+        if round(c, 6) not in costos_vistos:
+            costos_vistos.add(round(c, 6))
+            pob.append((c, t))
+    pob.sort(key=lambda x: x[0])
+    historia = [(ev.n_eval, pob[0][0])]
+
+    def torneo() -> list[int]:
+        return min(rng.sample(pob, p.torneo), key=lambda x: x[0])[1]
+
+    # --- Ciclo generacional (estado estacionario)
+    while ev.n_eval < p.presupuesto:
+        hijo = cruce_ox(torneo(), torneo(), rng)
+        c = ev.costo(hijo)
+
+        if rng.random() < p.p_bl:
+            costos = [x[0] for x in pob]
+            s = tele.estado(ev.n_eval, p.presupuesto, costos)
+            for _ in range(p.pasos_bl):
+                if ev.n_eval >= p.presupuesto:
+                    break
+                op = sel.elegir(s)
+                res = ops[op](ev, hijo, c, rng, p.muestras)
+                r = (c - res.costo) / c if c > 0 else 0.0
+                hijo, c = res.tour, res.costo
+                tele.registrar(r)
+                s2 = tele.estado(ev.n_eval, p.presupuesto, costos)
+                sel.actualizar(s, op, r, s2)
+                s = s2
+
+        # Reemplazo: el hijo sustituye a un individuo de la peor mitad si es mejor
+        if round(c, 6) not in costos_vistos:
+            k = rng.randrange(len(pob) // 2, len(pob))
+            if c < pob[k][0]:
+                costos_vistos.discard(round(pob[k][0], 6))
+                costos_vistos.add(round(c, 6))
+                pob[k] = (c, hijo)
+                pob.sort(key=lambda x: x[0])
+                if c < historia[-1][1] - 1e-9:
+                    historia.append((ev.n_eval, c))
+
+    mejor = ev.decodificar(pob[0][1])
+    return Resultado(
+        mejor=mejor,
+        historia=historia,
+        usos={o: u for o, u in zip(p.operadores, sel.usos)},
+        n_eval=ev.n_eval,
+        segundos=time.perf_counter() - t0,
+        selector=getattr(sel, "nombre", str(selector)),
+        semilla=semilla,
+    )

@@ -1,0 +1,96 @@
+"""Corre la comparación de selectores sobre un conjunto de instancias.
+
+Ejemplo (experimento E2 reducido):
+    python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" \
+        --selectores fijo aleatorio ruleta qlearning --semillas 30 \
+        --presupuesto 20000 --salida resultados/e2_gdb.csv --procesos 4
+"""
+
+import argparse
+import csv
+import glob
+import json
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from carpmh import Parametros, leer_dat, resolver, verificar  # noqa: E402
+from carpmh.huerto import leer_json  # noqa: E402
+
+
+def cargar(ruta: str):
+    return leer_json(ruta) if ruta.endswith(".json") else leer_dat(ruta)
+
+
+def una_corrida(args):
+    ruta, selector, semilla, presupuesto = args
+    inst = cargar(ruta)
+    res = resolver(inst, selector, semilla, Parametros(presupuesto=presupuesto))
+    verificar(inst, res.mejor)
+    bks = inst.mejor_conocida
+    gap = 100 * (res.mejor.costo - bks) / bks if bks else None
+    return {
+        "instancia": inst.nombre,
+        "selector": selector,
+        "semilla": semilla,
+        "costo": round(res.mejor.costo, 6),
+        "bks": bks,
+        "gap": None if gap is None else round(gap, 4),
+        "vuelos": len(res.mejor.rutas),
+        "evaluaciones": res.n_eval,
+        "segundos": round(res.segundos, 3),
+        "usos": json.dumps(res.usos),
+        "historia": json.dumps(res.historia),
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--instancias", required=True, help="patrón glob (.dat o .json)")
+    ap.add_argument("--selectores", nargs="+", default=["fijo", "aleatorio", "ruleta", "qlearning"])
+    ap.add_argument("--semillas", type=int, default=30)
+    ap.add_argument("--presupuesto", type=int, default=50_000)
+    ap.add_argument("--salida", default="resultados/experimento.csv")
+    ap.add_argument("--procesos", type=int, default=1)
+    ap.add_argument("--reanudar", action="store_true",
+                    help="no repite corridas ya guardadas en --salida y agrega las nuevas al final")
+    a = ap.parse_args()
+
+    rutas = sorted(glob.glob(a.instancias))
+    if not rutas:
+        sys.exit(f"No hay instancias para {a.instancias}")
+    tareas = [(r, s, k, a.presupuesto) for r in rutas for s in a.selectores for k in range(a.semillas)]
+    Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
+    print(f"{len(rutas)} instancias x {len(a.selectores)} selectores x {a.semillas} semillas = {len(tareas)} corridas")
+
+    hechas = set()
+    existe = Path(a.salida).exists() and Path(a.salida).stat().st_size > 0
+    if a.reanudar and existe:
+        with open(a.salida, newline="") as f:
+            hechas = {(r["instancia"], r["selector"], int(r["semilla"])) for r in csv.DictReader(f)}
+        tareas = [t for t in tareas if (Path(t[0]).stem, t[1], t[2]) not in hechas]
+        print(f"Reanudando: {len(hechas)} corridas ya guardadas, faltan {len(tareas)}")
+    if not tareas:
+        print("Nada que correr.")
+        return
+
+    modo = "a" if (a.reanudar and existe) else "w"
+    with open(a.salida, modo, newline="") as f:
+        w = None
+        with ProcessPoolExecutor(a.procesos) as ex:
+            for i, fila in enumerate(ex.map(una_corrida, tareas, chunksize=1), 1):
+                if w is None:
+                    w = csv.DictWriter(f, fieldnames=list(fila))
+                    if modo == "w":
+                        w.writeheader()
+                w.writerow(fila)
+                f.flush()
+                if i % 10 == 0 or i == len(tareas):
+                    print(f"  {i}/{len(tareas)}  {fila['instancia']} {fila['selector']} costo={fila['costo']}")
+    print(f"Resultados en {a.salida}")
+
+
+if __name__ == "__main__":
+    main()
