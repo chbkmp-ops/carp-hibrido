@@ -68,13 +68,17 @@ python scripts/comparar_huerto.py --hileras 20 --largo 150 --viento 0 4 --irregu
 
 ## Estado actual
 
-Es una base funcional, todavía no competitiva con el estado del arte. Con 50 000 evaluaciones y una semilla, el memético llega al óptimo en gdb1 y gdb10. En cambio, queda a 5,5 % de la BKS en gdb8, a 4,6 % en val1A, a 12 % en val10D y a 5 % en egl-e1-A. Para validar E1, los siguientes pasos son:
+Es una base funcional, todavía no competitiva con el estado del arte. En la línea base v0.1.0 (50 000 evaluaciones, 3 semillas), el gap medio frente a la BKS es de 2,5 % en gdb y de 8 % en una muestra de val y egl. Los detalles están en `docs/bitacora.md`. Para validar E1, los siguientes pasos son:
 
 1. Búsqueda local por rutas con evaluación incremental (delta), en vez de reevaluar el tour completo con `split`. Es la mayor ganancia esperada.
 2. Acelerar `split` (numba) para aumentar el presupuesto efectivo.
 3. Reinicios parciales cuando la población pierde diversidad.
 
 En los huertos, la energía de captura domina el costo y el zigzag ya es casi óptimo con pocos vuelos. Las diferencias deberían aparecer con más pasillos, viento, huertos irregulares y restricciones de batería más ajustadas: eso es lo que debe explorar E3.
+
+## Bitácora
+
+Las decisiones de diseño, los resultados de cada versión y los cambios planificados están en [`docs/bitacora.md`](docs/bitacora.md); el resumen de versiones, en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Créditos de datos
 
