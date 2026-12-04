@@ -2,6 +2,13 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El detalle de diseño y los resultados de cada versión están en `docs/bitacora.md`.
 
+## [0.3.1] — 2026-12-04
+
+### Agregado
+- `carpmh.__version__` con la versión del código.
+- `correr_experimento.py` muestra la versión al iniciar y agrega a cada fila del CSV las columnas `version_codigo` y `configuracion` (actual, v0.2.0 o v0.1.0).
+- El notebook de Colab muestra la versión y la etiqueta de git después de instalar.
+
 ## [0.3.0] — 2026-12-03
 
 ### Agregado

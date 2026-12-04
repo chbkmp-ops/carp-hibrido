@@ -17,6 +17,13 @@ pytest -q                    # 16 pruebas
 
 Abre `notebooks/carp_colab.ipynb` en Colab (*Archivo → Abrir cuaderno → GitHub*, busca `chbkmp-ops/carp-hibrido`). El notebook clona el repositorio, instala, corre las pruebas y guarda los CSV en `MyDrive/carp-hibrido/resultados`. Con `--reanudar`, si la sesión se corta, retoma sin repetir corridas. Basta un entorno con CPU.
 
+## Cómo saber qué versión tengo
+
+- **En el Mac o en Colab, dentro de la carpeta:** `git describe --tags`. Muestra la última etiqueta, por ejemplo `v0.3.1`. Si muestra algo como `v0.3.1-2-gabc1234`, hay 2 commits posteriores a esa versión.
+- **Desde Python:** `import carpmh; print(carpmh.__version__)`.
+- **En los resultados:** cada fila del CSV trae `version_codigo` (versión del código) y `configuracion` (si se usó la configuración actual o la de una versión anterior). Los CSV generados antes de v0.3.1 no tienen estas columnas; su versión está en el nombre del archivo (`docs/linea_base/`).
+- **En GitHub:** pestaña *Tags* del repositorio.
+
 ## Estructura
 
 ```

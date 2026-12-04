@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from carpmh import Parametros, leer_dat, resolver, verificar  # noqa: E402
+from carpmh import Parametros, __version__, leer_dat, resolver, verificar  # noqa: E402
 from carpmh.huerto import leer_json, metricas  # noqa: E402
 
 
@@ -42,6 +42,8 @@ def una_corrida(args):
         m = metricas(inst, res.mejor)
         extra = {k: round(v, 4) for k, v in m.items() if k not in ("energia_total", "vuelos")}
     return {
+        "version_codigo": __version__,
+        "configuracion": modo,
         "instancia": inst.nombre,
         "selector": selector,
         "semilla": semilla,
@@ -79,13 +81,17 @@ def main():
     version = "v0.1.0" if a.modo_bl == "tour" else a.version
     tareas = [(r, s, k, a.presupuesto, version) for r in rutas for s in a.selectores for k in range(a.semillas)]
     Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
+    print(f"carpmh {__version__} (configuración: {version})")
     print(f"{len(rutas)} instancias x {len(a.selectores)} selectores x {a.semillas} semillas = {len(tareas)} corridas")
 
     hechas = set()
+    columnas_previas = None
     existe = Path(a.salida).exists() and Path(a.salida).stat().st_size > 0
     if a.reanudar and existe:
         with open(a.salida, newline="") as f:
-            hechas = {(r["instancia"], r["selector"], int(r["semilla"])) for r in csv.DictReader(f)}
+            lector = csv.DictReader(f)
+            columnas_previas = lector.fieldnames
+            hechas = {(r["instancia"], r["selector"], int(r["semilla"])) for r in lector}
         tareas = [t for t in tareas if (Path(t[0]).stem, t[1], t[2]) not in hechas]
         print(f"Reanudando: {len(hechas)} corridas ya guardadas, faltan {len(tareas)}")
     if not tareas:
@@ -98,7 +104,9 @@ def main():
         with ProcessPoolExecutor(a.procesos) as ex:
             for i, fila in enumerate(ex.map(una_corrida, tareas, chunksize=1), 1):
                 if w is None:
-                    w = csv.DictWriter(f, fieldnames=list(fila))
+                    # Al reanudar un CSV existente se respetan sus columnas
+                    # (uno anterior a v0.3.1 no tiene version_codigo ni configuracion)
+                    w = csv.DictWriter(f, fieldnames=columnas_previas or list(fila), extrasaction="ignore")
                     if modo == "w":
                         w.writeheader()
                 w.writerow(fila)
