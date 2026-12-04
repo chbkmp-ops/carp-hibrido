@@ -28,7 +28,10 @@ class Evaluador:
 
     def __init__(self, inst: Instancia, orientacion_optima: bool = True):
         self.inst = inst
-        self.n_eval = 0
+        # Trabajo computacional acumulado: cada split suma n (número de tareas)
+        # y cada movimiento de búsqueda local por rutas suma 1. ``n_eval`` lo
+        # expresa en evaluaciones equivalentes de split.
+        self.trabajo = 0
         # Si es True, split elige el mejor sentido de cada tarea dentro de cada
         # vuelo (programación dinámica con dos estados por tarea) y el sentido
         # codificado en el tour se ignora.
@@ -40,11 +43,15 @@ class Evaluador:
         self._cs = inst.costo_servicio
         self._dem = inst.demanda
 
+    @property
+    def n_eval(self) -> float:
+        return self.trabajo / max(1, self.inst.n_tareas)
+
     def split(self, tour: list[int]) -> tuple[float, list[int]]:
         """Devuelve (costo, predecesores) de la partición óptima del tour."""
         if self.orientacion_optima:
             return self._split_orientado(tour)
-        self.n_eval += 1
+        self.trabajo += len(tour)
         inst = self.inst
         d, ini, fin, cs, dem = self._d, self._ini, self._fin, self._cs, self._dem
         dep = inst.deposito
@@ -76,7 +83,7 @@ class Evaluador:
 
     def _split_orientado(self, tour: list[int]) -> tuple[float, list[int]]:
         """Split con sentido óptimo de cada tarea dentro de cada vuelo."""
-        self.n_eval += 1
+        self.trabajo += len(tour)
         inst = self.inst
         d, ini, fin, cs, dem = self._d, self._ini, self._fin, self._cs, self._dem
         dep = inst.deposito

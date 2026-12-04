@@ -18,6 +18,7 @@ import time
 from dataclasses import dataclass, field
 
 from .instancia import Instancia
+from .busqueda_rutas import VECINDARIOS, Rutas, descenso
 from .operadores import OPERADORES
 from .selectores import SELECTORES, Selector
 from .solucion import Evaluador, Solucion
@@ -26,16 +27,31 @@ from .solucion import Evaluador, Solucion
 @dataclass
 class Parametros:
     tam_poblacion: int = 30
-    p_bl: float = 0.5            # probabilidad de búsqueda local por hijo
-    pasos_bl: int = 8            # decisiones del selector por episodio de búsqueda local
-    muestras: int = 10           # movimientos evaluados por aplicación de operador
-    presupuesto: int = 50_000    # evaluaciones de split
+    p_bl: float = 1.0            # probabilidad de búsqueda local por hijo
+    pasos_bl: int = 4            # decisiones del selector por episodio de búsqueda local
+    muestras: int = 10           # movimientos evaluados por aplicación de operador (modo tour)
+    presupuesto: int = 200_000   # evaluaciones equivalentes de split
     torneo: int = 2
     ventana_tendencia: int = 10
+    # "rutas": búsqueda local por rutas con evaluación incremental (v0.2.0).
+    # "tour": operadores muestreados sobre el tour gigante (v0.1.0).
+    modo_bl: str = "rutas"
     # Con orientacion_optima, split decide los sentidos y la inversión no aporta;
     # sin ella, conviene agregar "inversion" a la lista de operadores.
     orientacion_optima: bool = True
-    operadores: tuple[str, ...] = ("insercion", "intercambio", "dos_opt", "or_opt")
+    operadores: tuple[str, ...] | None = None  # None: los del modo elegido
+
+    def lista_operadores(self) -> tuple[str, ...]:
+        if self.operadores is not None:
+            return self.operadores
+        if self.modo_bl == "rutas":
+            return VECINDARIOS
+        return ("insercion", "intercambio", "dos_opt", "or_opt")
+
+    @classmethod
+    def v010(cls, **kw) -> "Parametros":
+        """Configuración de la línea base v0.1.0, para reproducirla."""
+        return cls(modo_bl="tour", p_bl=0.5, pasos_bl=8, muestras=10, **kw)
 
 
 @dataclass
@@ -123,7 +139,11 @@ def resolver(
     p = params or Parametros()
     rng = random.Random(semilla)
     ev = Evaluador(inst, p.orientacion_optima)
-    ops = [OPERADORES[o] for o in p.operadores]
+    nombres_ops = p.lista_operadores()
+    if p.modo_bl == "rutas":
+        ops = list(nombres_ops)
+    else:
+        ops = [OPERADORES[o] for o in nombres_ops]
     if isinstance(selector, str):
         sel = SELECTORES[selector](len(ops), rng, **kw_selector)
     else:
@@ -143,7 +163,7 @@ def resolver(
             costos_vistos.add(round(c, 6))
             pob.append((c, t))
     pob.sort(key=lambda x: x[0])
-    historia = [(ev.n_eval, pob[0][0])]
+    historia = [(round(ev.n_eval), pob[0][0])]
 
     def torneo() -> list[int]:
         return min(rng.sample(pob, p.torneo), key=lambda x: x[0])[1]
@@ -156,17 +176,29 @@ def resolver(
         if rng.random() < p.p_bl:
             costos = [x[0] for x in pob]
             s = tele.estado(ev.n_eval, p.presupuesto, costos)
+            if p.modo_bl == "rutas":
+                R = Rutas(ev, ev.decodificar(hijo).rutas)
             for _ in range(p.pasos_bl):
                 if ev.n_eval >= p.presupuesto:
                     break
                 op = sel.elegir(s)
-                res = ops[op](ev, hijo, c, rng, p.muestras)
-                r = (c - res.costo) / c if c > 0 else 0.0
-                hijo, c = res.tour, res.costo
+                if p.modo_bl == "rutas":
+                    antes = R.costo
+                    descenso(R, ops[op], rng)
+                    despues = R.costo
+                    r = (antes - despues) / antes if antes > 0 else 0.0
+                else:
+                    res = ops[op](ev, hijo, c, rng, p.muestras)
+                    r = (c - res.costo) / c if c > 0 else 0.0
+                    hijo, c = res.tour, res.costo
                 tele.registrar(r)
                 s2 = tele.estado(ev.n_eval, p.presupuesto, costos)
                 sel.actualizar(s, op, r, s2)
                 s = s2
+            if p.modo_bl == "rutas":
+                # El split del tour concatenado es al menos tan bueno como las rutas
+                hijo = R.tour()
+                c = min(R.costo, ev.costo(hijo))
 
         # Reemplazo: el hijo sustituye a un individuo de la peor mitad si es mejor
         if round(c, 6) not in costos_vistos:
@@ -177,14 +209,14 @@ def resolver(
                 pob[k] = (c, hijo)
                 pob.sort(key=lambda x: x[0])
                 if c < historia[-1][1] - 1e-9:
-                    historia.append((ev.n_eval, c))
+                    historia.append((round(ev.n_eval), c))
 
     mejor = ev.decodificar(pob[0][1])
     return Resultado(
         mejor=mejor,
         historia=historia,
-        usos={o: u for o, u in zip(p.operadores, sel.usos)},
-        n_eval=ev.n_eval,
+        usos={o: u for o, u in zip(nombres_ops, sel.usos)},
+        n_eval=round(ev.n_eval),
         segundos=time.perf_counter() - t0,
         selector=getattr(sel, "nombre", str(selector)),
         semilla=semilla,

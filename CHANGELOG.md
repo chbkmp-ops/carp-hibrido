@@ -2,6 +2,24 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El detalle de diseño y los resultados de cada versión están en `docs/bitacora.md`.
 
+## [0.2.0] — 2026-12-03
+
+### Agregado
+- Búsqueda local por rutas con evaluación incremental: reubicar, intercambiar, 2-opt y cruce de colas (`busqueda_rutas.py`).
+- Generador de campos con varios cuarteles y base fija en una esquina (`generar_campo`).
+- Métricas físicas desagregadas: energía obligatoria e improductiva, vuelos, tiempo de vuelo y de misión (`metricas`).
+- `Parametros.v010()` y `--modo-bl tour` para reproducir la línea base v0.1.0.
+- Pruebas de consistencia de la evaluación incremental, de campos y de reproducibilidad (14 en total).
+
+### Cambiado
+- Modo de búsqueda local por defecto: `rutas`. Parámetros por defecto: p_bl 1,0, 4 pasos y presupuesto 200 000.
+- El presupuesto se mide en evaluaciones equivalentes de `split`.
+- `generar_huertos.py` genera campos por defecto (`--tipo cuarteles` para el benchmark anterior).
+- El notebook de Colab usa los campos y el nuevo presupuesto.
+
+### Resultados
+- gdb: gap medio de 2,50 % a 0,64 %; muestra val/egl: de 7,91 % a 2,44 %, con corridas más rápidas. Q-learning queda significativamente peor que los demás selectores (ver bitácora).
+
 ## [0.1.0] — 2026-12-03
 
 ### Agregado

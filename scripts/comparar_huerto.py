@@ -1,6 +1,7 @@
 """Compara el patrón zigzag con el memético en un huerto generado.
 
-    python scripts/comparar_huerto.py --hileras 20 --largo 150 --viento 0 4 --selector qlearning
+Un cuartel:          python scripts/comparar_huerto.py --hileras 20 --largo 150 --viento 0 4
+Campo con cuarteles: python scripts/comparar_huerto.py --cuarteles 4 --viento 0 4 --irregularidad 0.3
 """
 
 import argparse
@@ -9,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from carpmh import Evaluador, Parametros, resolver, verificar  # noqa: E402
-from carpmh.huerto import ConfigHuerto, generar, zigzag  # noqa: E402
+from carpmh.huerto import ConfigCampo, ConfigHuerto, generar, generar_campo, metricas, zigzag, zigzag_campo  # noqa: E402
 
 
 def dibujar(inst, sol, titulo, ruta_png):
@@ -42,29 +43,41 @@ def dibujar(inst, sol, titulo, ruta_png):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--cuarteles", type=int, default=0, help="> 0: campo con varios cuarteles")
     ap.add_argument("--hileras", type=int, default=20)
     ap.add_argument("--largo", type=float, default=150.0)
     ap.add_argument("--irregularidad", type=float, default=0.0)
     ap.add_argument("--viento", type=float, nargs=2, default=[0.0, 0.0])
     ap.add_argument("--selector", default="qlearning")
-    ap.add_argument("--presupuesto", type=int, default=20_000)
+    ap.add_argument("--presupuesto", type=int, default=100_000)
     ap.add_argument("--semilla", type=int, default=0)
     ap.add_argument("--png", default="resultados")
     a = ap.parse_args()
 
-    cfg = ConfigHuerto(n_hileras=a.hileras, largo=a.largo, irregularidad=a.irregularidad,
-                       viento=tuple(a.viento), semilla=a.semilla)
-    inst = generar(cfg)
+    if a.cuarteles > 0:
+        cfg = ConfigCampo(n_cuarteles=a.cuarteles, columnas=2 if a.cuarteles <= 4 else 3,
+                          irregularidad=a.irregularidad, viento=tuple(a.viento), semilla=a.semilla)
+        inst = generar_campo(cfg)
+        tour_ref = zigzag_campo(inst)
+    else:
+        cfg = ConfigHuerto(n_hileras=a.hileras, largo=a.largo, irregularidad=a.irregularidad,
+                           viento=tuple(a.viento), semilla=a.semilla)
+        inst = generar(cfg)
+        tour_ref = zigzag(inst)
     print(f"{inst.nombre}: {inst.n_tareas} pasillos, batería útil {inst.costo_max_ruta:.1f} Wh")
 
-    ref = Evaluador(inst, orientacion_optima=False).decodificar(zigzag(inst))
+    ref = Evaluador(inst, orientacion_optima=False).decodificar(tour_ref)
     verificar(inst, ref)
     res = resolver(inst, a.selector, a.semilla, Parametros(presupuesto=a.presupuesto))
     verificar(inst, res.mejor)
 
-    print(f"  zigzag     : {ref.costo:8.2f} Wh en {len(ref.rutas)} vuelos")
-    print(f"  {a.selector:11s}: {res.mejor.costo:8.2f} Wh en {len(res.mejor.rutas)} vuelos "
-          f"({100 * (ref.costo - res.mejor.costo) / ref.costo:.1f} % menos energía, {res.segundos:.1f} s)")
+    mz, mr = metricas(inst, ref), metricas(inst, res.mejor)
+    print(f"  {'':24s}{'zigzag':>12s}{a.selector:>12s}{'reducción':>12s}")
+    for k, etiqueta in [("energia_total", "Energía total [Wh]"), ("energia_improductiva", "Energía improductiva [Wh]"),
+                        ("vuelos", "Vuelos"), ("tiempo_mision_s", "Tiempo de misión [min]")]:
+        f = 60.0 if k == "tiempo_mision_s" else 1.0
+        print(f"  {etiqueta:24s}{mz[k] / f:12.2f}{mr[k] / f:12.2f}{100 * (mz[k] - mr[k]) / mz[k]:11.1f}%")
+    print(f"  ({res.segundos:.1f} s)")
     try:
         Path(a.png).mkdir(parents=True, exist_ok=True)
         dibujar(inst, ref, f"Zigzag: {ref.costo:.1f} Wh, {len(ref.rutas)} vuelos", f"{a.png}/{inst.nombre}_zigzag.png")

@@ -110,3 +110,84 @@ Sin datos de terreno todavía, se fijan estos supuestos de trabajo, que se revis
 Parámetros pendientes de terreno: distancia de la base a cada cuartel, tiempo de cambio de batería, duración de las ventanas de luz útil y velocidad e intensidad típicas del viento.
 
 Consecuencia para el modelo: el problema pasa de un cuartel aislado a un huerto con varios cuarteles. En un nivel se decide qué cuarteles cubrir en cada día (selección limitada por el tiempo útil); en el otro, la ruta completa dentro de cada cuartel (CARP con cobertura total). Esta estructura encaja con la arquitectura jerárquica del proyecto.
+
+---
+
+## v0.2.0 — Búsqueda local por rutas y campos con varios cuarteles (3 de diciembre de 2026)
+
+### Cambios
+
+| Componente | v0.1.0 | v0.2.0 |
+|---|---|---|
+| Búsqueda local | Operadores muestreados sobre el tour gigante; cada movimiento reevalúa con `split` | Descenso de primera mejora sobre las rutas, con evaluación incremental (delta) (`busqueda_rutas.py`) |
+| Vecindarios | Inserción, intercambio, 2-opt y or-opt sobre el tour | Reubicar, intercambiar, 2-opt dentro de una ruta y cruce de colas entre rutas (2-opt*); todos prueban ambos sentidos |
+| Medición del presupuesto | Llamadas a `split` | Evaluaciones equivalentes de `split`: cada `split` cuenta n unidades y cada movimiento evaluado, 1 |
+| Parámetros por defecto | p_bl 0,5; 8 pasos; presupuesto 50 000 | p_bl 1,0; 4 pasos (cada paso es un descenso completo); presupuesto 200 000 |
+| Benchmark agrícola | Un cuartel por instancia | Campos de 2, 4 y 6 cuarteles separados por caminos, con base fija en una esquina (`generar_campo`) |
+| Métricas | Energía total | Energía total, obligatoria e improductiva; vuelos; tiempo de vuelo y de misión, con cambio de batería de 180 s (`metricas`) |
+
+**Decisión sobre numba.** El perfil de una corrida en val10D muestra que `split` consume menos del 3 % del tiempo; el resto está en los bucles de la búsqueda local. Compilar `split` no daría ganancia, así que se descartó. En su lugar se optimizaron los bucles de `busqueda_rutas.py`: vértices precalculados por ruta y conteo de trabajo por lotes, con un 25–30 % menos de tiempo y las mismas soluciones.
+
+**Reproducibilidad de v0.1.0.** `Parametros.v010()`, o `--modo-bl tour` en `correr_experimento.py`, reproduce exactamente la configuración anterior. Se verificó contra el CSV de la línea base: mismos costos con las mismas semillas.
+
+### Protocolo
+
+El mismo de v0.1.0: 4 selectores, semillas 0–2, las 23 instancias gdb y la muestra val1A, val4A, val10D, egl-e1-A y egl-s1-A, en la misma máquina con 2 procesos. Se midió con 50 000 evaluaciones (igual presupuesto que v0.1.0) y con 200 000 (nuevo valor por defecto). Datos crudos: `v0.2.0_gdb_50k.csv`, `v0.2.0_gdb_200k.csv`, `v0.2.0_val_egl_50k.csv` y `v0.2.0_val_egl_200k.csv`.
+
+### Resultados en benchmarks CARP
+
+| Versión | Presupuesto | Gap medio gdb | Óptimo alcanzado en gdb | Gap medio val/egl | Segundos por corrida (gdb / val-egl) |
+|---|---|---|---|---|---|
+| v0.1.0 | 50 000 | 2,50 % | 13 de 23 | 7,91 % | 3,5 / 17,2 |
+| v0.2.0 | 50 000 | 1,08 % | 17 de 23 | 5,04 % | 0,5 / 1,4 |
+| v0.2.0 | 200 000 | **0,64 %** | 17 de 23 | **2,44 %** | 2,0 / 5,7 |
+
+Gap medio por instancia en val/egl con 200 000: val1A 0,00 %; egl-e1-A 1,00 %; val4A 1,58 %; egl-s1-A 3,70 %; val10D 5,94 %. Los mejores valores fueron 0,0 %, 0,0 %, 0,5 %, 1,2 % y 3,6 %, respectivamente.
+
+**Criterio de éxito definido en v0.1.0:** gap menor a 1 % en gdb y a 3 % en val/egl, sin aumentar el tiempo. Se cumple con 200 000 evaluaciones (0,64 % y 2,44 %), y además cada corrida es entre 1,7 y 3 veces más rápida que en v0.1.0. Con 50 000 se queda cerca (1,08 % y 5,04 %), pero entre 7 y 12 veces más rápida.
+
+### Comparación de selectores: Q-learning queda último
+
+| Conjunto | Fijo | Aleatorio | Ruleta | Q-learning | Friedman |
+|---|---|---|---|---|---|
+| gdb, 50 000 (ranking) | 2,09 | 2,41 | 2,46 | 3,04 | p = 0,004 |
+| gdb, 200 000 (ranking) | 2,37 | 2,26 | 2,26 | 3,11 | p = 0,001 |
+| gdb, 200 000 (gap medio) | 0,56 % | 0,57 % | 0,60 % | 0,84 % | |
+| val/egl, 200 000 (gap medio) | 2,35 % | 1,98 % | 2,36 % | 3,09 % | p = 0,10 |
+
+Con la búsqueda local por rutas, las diferencias entre selectores pasan a ser significativas, y **Q-learning es el peor**. El uso de operadores explica por qué. En gdb con 200 000, Q-learning eligió *reubicar* el 62 % de las veces, *intercambiar* el 22 %, *cruce de colas* el 12 % y *2-opt* el 4 %. La ruleta repartió 35/27/22/16 % y el selector fijo, 25 % cada uno.
+
+Interpretación (hipótesis a verificar en v0.3.0):
+
+1. **Asignación de crédito sesgada.** El primer descenso de cada episodio parte de una solución sin optimizar y casi siempre logra una gran mejora; los siguientes parten de un óptimo local y mejoran poco. El agente aprende que el operador que suele ir primero, *reubicar*, es el mejor, cuando su mérito se debe en gran parte a la posición.
+2. **Explotación excesiva.** Con ε = 0,1, el agente casi no prueba los demás vecindarios. En cambio, la combinación de vecindarios distintos es justamente lo que hace fuerte a un descenso de vecindario variable, y el selector fijo la aplica de forma sistemática.
+3. **Estado poco informativo.** El estado (fase, tendencia y diversidad) no incluye qué vecindarios ya se aplicaron en el episodio. El agente no puede aprender que, después de *reubicar*, conviene otro operador.
+
+Esto no refuta la hipótesis H1, pero muestra que el diseño ingenuo de Q-learning no basta: el MDP debe considerar la secuencia de vecindarios dentro del episodio.
+
+### Resultados en campos con varios cuarteles
+
+36 campos de 2, 4 y 6 cuarteles; regulares e irregulares; sin viento, con viento de 4 m/s a lo largo de las hileras (vy) y con viento de 6 m/s transversal (vx). Se usaron 4 selectores, 3 semillas y presupuesto 100 000 (1,7 s por corrida). Datos: `v0.2.0_campos.csv`, y el zigzag de referencia en `v0.2.0_campos_zigzag.csv`.
+
+| Reducción frente al zigzag (media de selectores y semillas) | Media | Mínimo | Máximo |
+|---|---|---|---|
+| Energía improductiva | 20,0 % | 0,0 % | 36,7 % |
+| Energía total | 1,2 % | 0,0 % | 2,5 % |
+| Tiempo de misión | 2,2 % | 0,0 % | 4,7 % |
+| Vuelos (diferencia absoluta) | 0,65 | −0,42 | 2,0 |
+
+- La energía improductiva representa entre el 2 % y el 11 % del total con el zigzag (media de 5,9 %), frente a un 4,5 % en los cuarteles aislados de v0.1.0.
+- La reducción crece con el número de cuarteles: 11 % con 2, 26 % con 4 y 23 % con 6. También es mayor con viento transversal (25 %) que sin viento (20 %) o con viento longitudinal (14 %).
+- Entre selectores (métrica: energía improductiva), Friedman da p = 2·10⁻¹⁰, con ranking fijo 1,96, ruleta 2,06, aleatorio 2,28 y Q-learning 3,71. Es el mismo patrón que en los benchmarks.
+
+Con varios cuarteles, el benchmark agrícola sí distingue entre métodos, y la medición sobre la energía improductiva hace visible el aporte de la planificación.
+
+### Tiempo estimado en Colab (v0.2.0)
+
+Con presupuesto 200 000, un experimento completo de gdb con 30 semillas (2 760 corridas) toma del orden de 45 a 60 minutos con 2 núcleos, frente a unas 6 horas con v0.1.0 a 50 000.
+
+### Pendientes para v0.3.0
+
+1. **Rediseñar el MDP de Q-learning:** incluir en el estado qué vecindarios se aplicaron en el episodio o el último operador usado; recompensar la mejora relativa al costo de entrada del episodio; usar ε decreciente; o redefinir la acción como el orden de los vecindarios. La comparación de referencia es el selector fijo, que funciona como un descenso de vecindario variable.
+2. Mejorar las instancias más difíciles (val10D y egl-s1-A): reinicios parciales o una perturbación cuando la población pierde diversidad.
+3. Ventanas de luz diarias en los campos: elegir qué cuarteles cubrir cada día.

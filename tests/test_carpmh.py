@@ -59,3 +59,50 @@ def test_huerto_y_viento(tmp_path):
 def test_estadistica():
     assert vargha_delaney_a12([1, 2, 3], [4, 5, 6]) == 1.0
     assert holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
+
+
+@pytest.mark.parametrize("nombre", ["gdb8.dat", "val1A.dat"])
+def test_busqueda_rutas_consistente(nombre):
+    from carpmh.busqueda_rutas import VECINDARIOS, Rutas, descenso
+    from carpmh.memetico import tour_aleatorio
+    from carpmh.solucion import Solucion, costo_rutas
+
+    inst = leer_dat(DATOS / nombre)
+    ev = Evaluador(inst)
+    rng = random.Random(3)
+    sol = ev.decodificar(tour_aleatorio(inst, rng))
+    R = Rutas(ev, sol.rutas)
+    antes = R.costo
+    for v in VECINDARIOS * 2:
+        descenso(R, v, rng)
+        # el costo incremental coincide con el recalculado desde cero
+        assert R.costo == pytest.approx(costo_rutas(inst, R.r))
+    assert R.costo <= antes
+    verificar(inst, Solucion(R.tour(), R.costo, R.r))
+
+
+def test_huerto_con_bateria_rutas():
+    inst = generar(ConfigHuerto(n_hileras=12, largo=200, viento=(2.0, 3.0), bateria_wh=40))
+    res = resolver(inst, "qlearning", 0, Parametros(presupuesto=2000))
+    verificar(inst, res.mejor)
+
+
+def test_campo_y_metricas():
+    from carpmh.huerto import ConfigCampo, generar_campo, metricas, zigzag_campo
+
+    inst = generar_campo(ConfigCampo(n_cuarteles=3, hileras=(4, 6), largo=(60, 90), viento=(3.0, 0.0)))
+    assert len(set(inst.meta["cuartel"])) == 3
+    ref = Evaluador(inst, orientacion_optima=False).decodificar(zigzag_campo(inst))
+    verificar(inst, ref)
+    res = resolver(inst, "ruleta", 0, Parametros(presupuesto=3000))
+    verificar(inst, res.mejor)
+    m = metricas(inst, res.mejor)
+    assert m["energia_improductiva"] >= -1e-9
+    assert m["tiempo_mision_s"] >= m["tiempo_vuelo_s"] > 0
+
+
+def test_v010_reproducible():
+    inst = leer_dat(DATOS / "gdb1.dat")
+    r1 = resolver(inst, "qlearning", 5, Parametros.v010(presupuesto=2000))
+    r2 = resolver(inst, "qlearning", 5, Parametros.v010(presupuesto=2000))
+    assert r1.mejor.costo == r2.mejor.costo and r1.historia == r2.historia

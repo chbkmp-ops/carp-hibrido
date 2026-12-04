@@ -3,7 +3,7 @@
 Ejemplo (experimento E2 reducido):
     python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" \
         --selectores fijo aleatorio ruleta qlearning --semillas 30 \
-        --presupuesto 20000 --salida resultados/e2_gdb.csv --procesos 4
+        --presupuesto 200000 --salida resultados/e2_gdb.csv --procesos 4
 """
 
 import argparse
@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from carpmh import Parametros, leer_dat, resolver, verificar  # noqa: E402
-from carpmh.huerto import leer_json  # noqa: E402
+from carpmh.huerto import leer_json, metricas  # noqa: E402
 
 
 def cargar(ruta: str):
@@ -25,12 +25,17 @@ def cargar(ruta: str):
 
 
 def una_corrida(args):
-    ruta, selector, semilla, presupuesto = args
+    ruta, selector, semilla, presupuesto, modo = args
     inst = cargar(ruta)
-    res = resolver(inst, selector, semilla, Parametros(presupuesto=presupuesto))
+    params = Parametros.v010(presupuesto=presupuesto) if modo == "tour" else Parametros(presupuesto=presupuesto)
+    res = resolver(inst, selector, semilla, params)
     verificar(inst, res.mejor)
     bks = inst.mejor_conocida
     gap = 100 * (res.mejor.costo - bks) / bks if bks else None
+    extra = {}
+    if "coords" in inst.meta:
+        m = metricas(inst, res.mejor)
+        extra = {k: round(v, 4) for k, v in m.items() if k not in ("energia_total", "vuelos")}
     return {
         "instancia": inst.nombre,
         "selector": selector,
@@ -41,6 +46,7 @@ def una_corrida(args):
         "vuelos": len(res.mejor.rutas),
         "evaluaciones": res.n_eval,
         "segundos": round(res.segundos, 3),
+        **extra,
         "usos": json.dumps(res.usos),
         "historia": json.dumps(res.historia),
     }
@@ -51,7 +57,9 @@ def main():
     ap.add_argument("--instancias", required=True, help="patrón glob (.dat o .json)")
     ap.add_argument("--selectores", nargs="+", default=["fijo", "aleatorio", "ruleta", "qlearning"])
     ap.add_argument("--semillas", type=int, default=30)
-    ap.add_argument("--presupuesto", type=int, default=50_000)
+    ap.add_argument("--presupuesto", type=int, default=200_000)
+    ap.add_argument("--modo-bl", default="rutas", choices=["rutas", "tour"],
+                    help="rutas (v0.2.0) o tour (reproduce la línea base v0.1.0)")
     ap.add_argument("--salida", default="resultados/experimento.csv")
     ap.add_argument("--procesos", type=int, default=1)
     ap.add_argument("--reanudar", action="store_true",
@@ -61,7 +69,7 @@ def main():
     rutas = sorted(glob.glob(a.instancias))
     if not rutas:
         sys.exit(f"No hay instancias para {a.instancias}")
-    tareas = [(r, s, k, a.presupuesto) for r in rutas for s in a.selectores for k in range(a.semillas)]
+    tareas = [(r, s, k, a.presupuesto, a.modo_bl) for r in rutas for s in a.selectores for k in range(a.semillas)]
     Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
     print(f"{len(rutas)} instancias x {len(a.selectores)} selectores x {a.semillas} semillas = {len(tareas)} corridas")
 
