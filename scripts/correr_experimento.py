@@ -27,7 +27,12 @@ def cargar(ruta: str):
 def una_corrida(args):
     ruta, selector, semilla, presupuesto, modo = args
     inst = cargar(ruta)
-    params = Parametros.v010(presupuesto=presupuesto) if modo == "tour" else Parametros(presupuesto=presupuesto)
+    if modo == "v0.1.0":
+        params = Parametros.v010(presupuesto=presupuesto)
+    elif modo == "v0.2.0":
+        params = Parametros.v020(presupuesto=presupuesto)
+    else:
+        params = Parametros(presupuesto=presupuesto)
     res = resolver(inst, selector, semilla, params)
     verificar(inst, res.mejor)
     bks = inst.mejor_conocida
@@ -55,11 +60,13 @@ def una_corrida(args):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--instancias", required=True, help="patrón glob (.dat o .json)")
-    ap.add_argument("--selectores", nargs="+", default=["fijo", "aleatorio", "ruleta", "qlearning"])
+    ap.add_argument("--selectores", nargs="+", default=["fijo", "aleatorio", "ruleta", "qlearning", "qlearning_ep"])
     ap.add_argument("--semillas", type=int, default=30)
     ap.add_argument("--presupuesto", type=int, default=200_000)
-    ap.add_argument("--modo-bl", default="rutas", choices=["rutas", "tour"],
-                    help="rutas (v0.2.0) o tour (reproduce la línea base v0.1.0)")
+    ap.add_argument("--version", default="actual", choices=["actual", "v0.2.0", "v0.1.0"],
+                    help="configuración del algoritmo: la actual o la de una versión anterior, para reproducirla")
+    ap.add_argument("--modo-bl", default=None, choices=["rutas", "tour"],
+                    help="(compatibilidad) --modo-bl tour equivale a --version v0.1.0")
     ap.add_argument("--salida", default="resultados/experimento.csv")
     ap.add_argument("--procesos", type=int, default=1)
     ap.add_argument("--reanudar", action="store_true",
@@ -69,7 +76,8 @@ def main():
     rutas = sorted(glob.glob(a.instancias))
     if not rutas:
         sys.exit(f"No hay instancias para {a.instancias}")
-    tareas = [(r, s, k, a.presupuesto, a.modo_bl) for r in rutas for s in a.selectores for k in range(a.semillas)]
+    version = "v0.1.0" if a.modo_bl == "tour" else a.version
+    tareas = [(r, s, k, a.presupuesto, version) for r in rutas for s in a.selectores for k in range(a.semillas)]
     Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
     print(f"{len(rutas)} instancias x {len(a.selectores)} selectores x {a.semillas} semillas = {len(tareas)} corridas")
 

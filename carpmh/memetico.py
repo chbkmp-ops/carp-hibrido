@@ -39,6 +39,8 @@ class Parametros:
     # Con orientacion_optima, split decide los sentidos y la inversión no aporta;
     # sin ella, conviene agregar "inversion" a la lista de operadores.
     orientacion_optima: bool = True
+    # v0.3.0: no repetir el vecindario que acaba de llegar a su óptimo local
+    evitar_repetir: bool = True
     operadores: tuple[str, ...] | None = None  # None: los del modo elegido
 
     def lista_operadores(self) -> tuple[str, ...]:
@@ -51,7 +53,12 @@ class Parametros:
     @classmethod
     def v010(cls, **kw) -> "Parametros":
         """Configuración de la línea base v0.1.0, para reproducirla."""
-        return cls(modo_bl="tour", p_bl=0.5, pasos_bl=8, muestras=10, **kw)
+        return cls(modo_bl="tour", p_bl=0.5, pasos_bl=8, muestras=10, evitar_repetir=False, **kw)
+
+    @classmethod
+    def v020(cls, **kw) -> "Parametros":
+        """Configuración de v0.2.0, para reproducirla."""
+        return cls(modo_bl="rutas", p_bl=1.0, pasos_bl=4, evitar_repetir=False, **kw)
 
 
 @dataclass
@@ -87,6 +94,12 @@ class Telemetria:
             tendencia = 1
         diversidad = 1 if len(set(round(c, 6) for c in costos_pob)) >= 0.5 * len(costos_pob) else 0
         return fase * 6 + tendencia * 2 + diversidad
+
+    @staticmethod
+    def estado_episodio(n_eval: float, presupuesto: int, n_ops: int, ultimo: int, mejoro: int) -> int:
+        """Estado de v0.3.0: fase (3) × último vecindario (n_ops + ninguno) × si mejoró (2)."""
+        fase = min(2, int(3 * n_eval / presupuesto))
+        return (fase * (n_ops + 1) + (ultimo + 1)) * 2 + mejoro
 
 
 def tour_vecino_mas_cercano(inst: Instancia, rng: random.Random) -> list[int]:
@@ -175,13 +188,24 @@ def resolver(
 
         if rng.random() < p.p_bl:
             costos = [x[0] for x in pob]
-            s = tele.estado(ev.n_eval, p.presupuesto, costos)
+            ultimo, mejoro = -1, 0
+
+            def estado_actual() -> int:
+                if getattr(sel, "tipo_estado", "global") == "episodio":
+                    return tele.estado_episodio(ev.n_eval, p.presupuesto, len(ops), ultimo, mejoro)
+                return tele.estado(ev.n_eval, p.presupuesto, costos)
+
+            s = estado_actual()
             if p.modo_bl == "rutas":
                 R = Rutas(ev, ev.decodificar(hijo).rutas)
             for _ in range(p.pasos_bl):
                 if ev.n_eval >= p.presupuesto:
                     break
-                op = sel.elegir(s)
+                sel.progreso(min(1.0, ev.n_eval / p.presupuesto))
+                permitidas = None
+                if p.evitar_repetir and ultimo >= 0:
+                    permitidas = [k for k in range(len(ops)) if k != ultimo]
+                op = sel.elegir(s, permitidas)
                 if p.modo_bl == "rutas":
                     antes = R.costo
                     descenso(R, ops[op], rng)
@@ -192,7 +216,8 @@ def resolver(
                     r = (c - res.costo) / c if c > 0 else 0.0
                     hijo, c = res.tour, res.costo
                 tele.registrar(r)
-                s2 = tele.estado(ev.n_eval, p.presupuesto, costos)
+                ultimo, mejoro = op, int(r > 0)
+                s2 = estado_actual()
                 sel.actualizar(s, op, r, s2)
                 s = s2
             if p.modo_bl == "rutas":

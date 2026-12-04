@@ -106,3 +106,20 @@ def test_v010_reproducible():
     r1 = resolver(inst, "qlearning", 5, Parametros.v010(presupuesto=2000))
     r2 = resolver(inst, "qlearning", 5, Parametros.v010(presupuesto=2000))
     assert r1.mejor.costo == r2.mejor.costo and r1.historia == r2.historia
+
+
+def test_v020_reproducible():
+    import pandas as pd
+
+    df = pd.read_csv(Path(__file__).resolve().parents[1] / "docs/linea_base/v0.2.0_gdb_50k.csv")
+    fila = df[(df.instancia == "gdb8") & (df.selector == "qlearning") & (df.semilla == 1)].iloc[0]
+    inst = leer_dat(DATOS / "gdb8.dat")
+    res = resolver(inst, "qlearning", 1, Parametros.v020(presupuesto=50000))
+    assert res.mejor.costo == fila.costo
+
+
+def test_qlearning_episodio_no_repite():
+    inst = leer_dat(DATOS / "gdb1.dat")
+    res = resolver(inst, "qlearning_ep", 0, Parametros(presupuesto=5000))
+    verificar(inst, res.mejor)
+    assert all(u > 0 for u in res.usos.values())

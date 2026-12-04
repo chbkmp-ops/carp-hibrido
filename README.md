@@ -10,7 +10,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"      # numpy, scipy, pandas y pytest
 pip install matplotlib       # opcional, para las figuras de huertos
-pytest -q                    # 14 pruebas
+pytest -q                    # 16 pruebas
 ```
 
 ## Colab
@@ -25,7 +25,7 @@ carpmh/
   solucion.py     Tour gigante + split (Ulusoy), con sentido óptimo por vuelo; verificación
   busqueda_rutas.py  Búsqueda local por rutas con evaluación incremental (v0.2.0)
   operadores.py   Búsqueda local sobre el tour gigante (modo v0.1.0)
-  selectores.py   Selección de operadores: fijo, aleatorio, ruleta, Q-learning
+  selectores.py   Selección de operadores: fijo, aleatorio, ruleta, Q-learning, Q-learning ep
   memetico.py     Algoritmo memético (Lacomme et al., 2004) con selector intercambiable
   huerto.py       Huertos y campos con varios cuarteles, modelo energético de Zeng (2019), métricas
   estadistica.py  Friedman, Wilcoxon + Holm, A12 de Vargha-Delaney
@@ -57,9 +57,11 @@ python scripts/correr_experimento.py --instancias "datos/campos/*.json" --presup
 python scripts/analizar.py resultados/e3_campos.csv --metrica energia_improductiva
 python scripts/comparar_huerto.py --cuarteles 4 --viento 0 4 --irregularidad 0.3
 
-# Reproducir la línea base v0.1.0
-python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --modo-bl tour \
+# Reproducir versiones anteriores
+python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --version v0.1.0 \
     --presupuesto 50000 --semillas 3 --salida resultados/v010_gdb.csv
+python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --version v0.2.0 \
+    --presupuesto 200000 --semillas 3 --salida resultados/v020_gdb.csv
 ```
 
 ## Decisiones de diseño
@@ -68,12 +70,12 @@ python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --
 - **Restricciones.** `capacidad` limita la demanda por vuelo (benchmarks clásicos). `costo_max_ruta` limita el costo total de cada vuelo, incluidos los traslados: es la batería en los huertos.
 - **Costos asimétricos.** En los huertos, el costo de cada arco es su energía en Wh, según la velocidad relativa al aire. Con viento, cada sentido cuesta distinto.
 - **Igual presupuesto.** Todas las variantes se detienen con el mismo trabajo computacional, medido en evaluaciones equivalentes de `split`: cada `split` cuenta n unidades y cada movimiento de búsqueda local evaluado, 1.
-- **Selector y recompensa.** En cada episodio de búsqueda local, el selector elige un vecindario por paso, que se aplica hasta su óptimo local, y recibe `r = (C_antes − C_después) / C_antes`. El estado de Q-learning tiene 18 valores: fase del presupuesto (3) × tendencia de mejora reciente (3) × diversidad de la población (2).
+- **Selector y recompensa.** En cada episodio de búsqueda local, el selector elige un vecindario por paso, que se aplica hasta su óptimo local, y recibe `r = (C_antes − C_después) / C_antes`. El estado de `qlearning` tiene 18 valores: fase del presupuesto (3) × tendencia de mejora reciente (3) × diversidad de la población (2). El de `qlearning_ep` tiene 30: fase (3) × último vecindario del episodio (5) × si mejoró (2). Desde v0.3.0 no se repite el vecindario recién aplicado, con cualquier selector.
 - **Verificación.** Cada corrida verifica la factibilidad y recalcula el costo de forma independiente (`verificar`).
 
-## Estado actual (v0.2.0)
+## Estado actual (v0.3.0)
 
-Con 200 000 evaluaciones, el gap medio frente a la BKS es de 0,64 % en gdb y de 2,44 % en una muestra de val y egl, con corridas de 2 a 6 s. En campos con varios cuarteles, el memético reduce en promedio 20 % de la energía improductiva respecto del zigzag. Con la búsqueda local por rutas, Q-learning queda por debajo de los demás selectores: el rediseño de su MDP es el siguiente paso. Detalles en `docs/bitacora.md`.
+Con 200 000 evaluaciones, el gap medio frente a la BKS es de 0,6 % en gdb (óptimo en 19 de 23 instancias) y de 2,2 % en una muestra de val y egl. En campos con varios cuarteles, el memético reduce cerca del 20 % de la energía improductiva respecto del zigzag. El selector `qlearning_ep` (Q-learning con estado de episodio) obtiene el mejor ranking en los tres conjuntos, con diferencias pequeñas; el experimento E2 con 30 semillas está pendiente. Detalles en `docs/bitacora.md`.
 
 ## Bitácora
 

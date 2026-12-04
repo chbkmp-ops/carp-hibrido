@@ -2,6 +2,17 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El detalle de diseño y los resultados de cada versión están en `docs/bitacora.md`.
 
+## [0.3.0] — 2026-12-03
+
+### Agregado
+- Selector `qlearning_ep`: estado de episodio (fase × último vecindario × si mejoró), ε decreciente y valores Q iniciales optimistas.
+- Opción `evitar_repetir` (activa por defecto): no se repite el vecindario recién aplicado. Vale para todos los selectores.
+- `Parametros.v020()` y `--version {actual, v0.2.0, v0.1.0}` en `correr_experimento.py`.
+- Pruebas de reproducibilidad de v0.2.0 y del nuevo selector (16 en total).
+
+### Resultados
+- Q-learning ep obtiene el mejor ranking en gdb, val/egl y campos. En los campos supera significativamente al selector fijo y al Q-learning original, aunque con efecto pequeño. Evitar la repetición corrige la mayor parte del mal desempeño del Q-learning original en v0.2.0.
+
 ## [0.2.0] — 2026-12-03
 
 ### Agregado

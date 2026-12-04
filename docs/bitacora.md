@@ -191,3 +191,66 @@ Con presupuesto 200 000, un experimento completo de gdb con 30 semillas (2 760 c
 1. **Rediseñar el MDP de Q-learning:** incluir en el estado qué vecindarios se aplicaron en el episodio o el último operador usado; recompensar la mejora relativa al costo de entrada del episodio; usar ε decreciente; o redefinir la acción como el orden de los vecindarios. La comparación de referencia es el selector fijo, que funciona como un descenso de vecindario variable.
 2. Mejorar las instancias más difíciles (val10D y egl-s1-A): reinicios parciales o una perturbación cuando la población pierde diversidad.
 3. Ventanas de luz diarias en los campos: elegir qué cuarteles cubrir cada día.
+
+---
+
+## v0.3.0 — Rediseño del MDP de Q-learning (3 de diciembre de 2026)
+
+### Cambios
+
+1. **Nuevo selector `qlearning_ep`**, en `selectores.py`. Se conserva `qlearning` para poder reproducir las versiones anteriores.
+   - **Estado de episodio (30 estados):** fase del presupuesto (3) × último vecindario aplicado en el episodio (4 + ninguno) × si ese vecindario mejoró (2). Así el agente separa el mérito de un vecindario del efecto de su posición en el episodio.
+   - **Exploración decreciente:** ε baja linealmente de 0,3 a 0,02 a lo largo del presupuesto.
+   - **Valores Q iniciales optimistas (0,05):** obligan a probar todos los vecindarios en cada estado antes de explotar.
+   - **Factor de descuento γ = 0,5:** el episodio es corto (4 decisiones), así que pesa menos el futuro lejano.
+2. **No repetir el vecindario recién aplicado** (`evitar_repetir`, activo por defecto). Después de un descenso, el vecindario usado está en su óptimo local, y aplicarlo otra vez no puede mejorar. Se aplica a **todos** los selectores por igual, para mantener la ablación justa. Los selectores reciben la lista de operadores permitidos en `elegir(estado, permitidas)`.
+3. **Reproducibilidad.** `Parametros.v020()`, o `--version v0.2.0`, reproduce v0.2.0. Se verificó en una prueba automática contra el CSV de esa versión. `--version v0.1.0` reproduce la línea base original.
+
+### Protocolo
+
+El mismo que en v0.2.0: semillas 0–2, presupuesto 200 000 en gdb y en la muestra val/egl, y 100 000 en los 36 campos. Ahora con 5 selectores. Datos: `v0.3.0_gdb_200k.csv`, `v0.3.0_val_egl_200k.csv` y `v0.3.0_campos.csv`.
+
+### Resultados
+
+**gdb (23 instancias)**
+
+| | Fijo | Aleatorio | Ruleta | Q-learning | Q-learning ep |
+|---|---|---|---|---|---|
+| Gap medio | 0,56 % | 0,70 % | 0,67 % | 0,64 % | **0,56 %** |
+| Ranking promedio | 2,98 | 3,26 | 3,07 | 3,00 | **2,70** |
+
+Friedman p = 0,47, sin diferencias significativas. El óptimo conocido se alcanza en 19 de 23 instancias (17 en v0.2.0).
+
+**Muestra val/egl (5 instancias)**
+
+| | Fijo | Aleatorio | Ruleta | Q-learning | Q-learning ep |
+|---|---|---|---|---|---|
+| Gap medio | 2,35 % | 2,26 % | 2,21 % | 2,19 % | **2,11 %** |
+| Ranking promedio | 2,60 | 3,30 | 3,50 | 3,10 | **2,50** |
+
+Friedman p = 0,68 (solo 5 instancias). Gap medio global de 2,23 %, frente a 2,44 % en v0.2.0.
+
+**Campos con varios cuarteles (36 instancias, métrica: energía improductiva)**
+
+| | Fijo | Aleatorio | Ruleta | Q-learning | Q-learning ep |
+|---|---|---|---|---|---|
+| Ranking promedio | 3,28 | 2,51 | 2,83 | 3,89 | **2,49** |
+| Reducción frente al zigzag | 20,3 % | 20,5 % | 20,5 % | 20,0 % | **20,7 %** |
+
+Friedman p = 1·10⁻⁴. Q-learning ep supera con significancia al selector fijo (p de Holm = 0,04) y al Q-learning original (p de Holm = 0,0006), pero no al aleatorio ni a la ruleta. El tamaño del efecto A12 es despreciable en todos los pares (0,49–0,50): las diferencias son consistentes entre instancias, pero pequeñas en magnitud.
+
+**Uso de vecindarios en gdb.** Q-learning original: reubicar 40 %, intercambiar 28 %, cruce de colas 21 %, 2-opt 12 % (en v0.2.0 eran 62/22/12/4 %). Q-learning ep: 35/29/22/13 %.
+
+### Interpretación
+
+1. **El problema de v0.2.0 era sobre todo la repetición.** Solo con prohibir repetir el vecindario recién aplicado, el Q-learning original pasa de 0,84 % a 0,64 % de gap en gdb y deja de ser significativamente peor. Volver a aplicar un vecindario que ya está en su óptimo local gastaba una decisión sin posibilidad de mejora, y el agente original lo hacía a menudo.
+2. **El estado de episodio sí ayuda, aunque poco.** Q-learning ep obtiene el mejor ranking en los tres conjuntos, y en los campos la diferencia es significativa frente al selector fijo y al Q-learning original. El efecto es pequeño en magnitud (unas décimas de punto porcentual de energía improductiva).
+3. **Con 3 semillas no se puede concluir sobre H1.** Las diferencias entre selectores son del mismo orden que la variabilidad entre semillas. El experimento E2 formal requiere 30 semillas y el conjunto completo de benchmarks.
+
+### Pendientes para v0.4.0
+
+1. Correr E2 formal: 30 semillas, gdb, val y egl completos, con los 5 selectores. Con v0.3.0 son unas 2 760 corridas en gdb (menos de 1 hora en Colab) y unas 4 000 en cada uno de val y egl.
+2. Estudio de sensibilidad de Q-learning ep (α, γ, ε, valor inicial de Q y número de pasos por episodio), para separar el efecto del diseño del efecto de los parámetros.
+3. Mejorar las instancias más difíciles (val10D: 5,4 %; egl-s1-A: 3,7 %) con reinicios o perturbación de la población.
+4. Ventanas de luz diarias en los campos.
+5. **Ablación del componente evolutivo.** Agregar una variante sin cruce ni población: búsqueda local con reinicios desde soluciones aleatorias (multiarranque), con los mismos vecindarios, selectores y presupuesto. Sirve para responder si la metaheurística aporta por sí misma o si el desempeño se debe solo a la búsqueda local. Si el memético completo supera al multiarranque con significancia, queda justificado el uso de la metaheurística anfitriona; si no, hay que reconsiderar su papel en la arquitectura.
