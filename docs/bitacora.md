@@ -57,7 +57,24 @@ Registro de versiones del código, con sus decisiones de diseño y los resultado
 | val10D | 97 | 20,1 |
 | val4A | 69 | 28,0 |
 
-**Colab (versión gratuita, 2 núcleos).** Una corrida de prueba en Colab tardó cerca de 5 minutos. La proyección para un experimento completo de gdb, con 30 semillas y presupuesto 50 000 (2 760 corridas), es de unas 6 horas; val y egl superan las 12 horas cada uno.
+**Colab (versión gratuita, 2 núcleos).** Corrida de prueba con el notebook: instancias gdb, 4 selectores, 2 semillas y presupuesto 10 000, es decir 184 corridas, en unos 5 minutos (≈ 1,6 s por corrida con 2 procesos). La proyección para un experimento completo de gdb, con 30 semillas y presupuesto 50 000 (2 760 corridas), es de unas 6 horas; val y egl superan las 12 horas cada uno.
+
+### Corridas en Colab (versión gratuita, 2 núcleos)
+
+**E2 reducido en gdb** (`v0.1.0_colab_e2_gdb.csv`): 23 instancias × 4 selectores × 2 semillas, presupuesto 10 000, es decir 184 corridas en unos 6 minutos.
+
+| | Fijo | Aleatorio | Ruleta | Q-learning |
+|---|---|---|---|---|
+| Gap medio (%) | 5,61 | 5,64 | 5,42 | 5,03 |
+| Ranking promedio | 2,78 | 2,54 | 2,57 | 2,11 |
+
+Q-learning obtiene el mejor ranking, pero la diferencia no es significativa: Friedman da p = 0,29, todas las comparaciones tienen p de Holm ≥ 0,59 y el efecto A12 es pequeño o despreciable. Con un presupuesto 5 veces menor, el gap medio sube de 2,5 % a 5,4 %, y el óptimo se alcanza solo en 5 de 23 instancias.
+
+**E3 en el benchmark de huertos** (`v0.1.0_colab_e3_huertos.csv`): 48 instancias (10, 20 y 40 hileras; largo 100 y 200 m; regulares e irregulares; sin viento y con 4 m/s) × 4 selectores × 10 semillas, presupuesto 20 000. Son 1 920 corridas en unas 2 horas.
+
+- **Selectores:** no se distinguen. Friedman da p = 0,12, A12 ≈ 0,50 en todos los pares, y la mayor diferencia entre los costos medios de dos selectores es de 0,075 %.
+- **Frente al zigzag:** el memético ahorra en promedio solo 0,52 % de energía (entre 0 y 1,34 % según la instancia) y usa casi los mismos vuelos (3,7 frente a 3,9). El ahorro es mayor con viento (0,70 % frente a 0,34 %) y en huertos irregulares (0,85 % frente a 0,20 %).
+- **Interpretación:** con el modelo actual, la energía de recorrer los pasillos a velocidad de captura domina el costo, porque es obligatoria e igual para cualquier ruta. Lo que la planificación puede optimizar, los traslados y el reparto en vuelos, es una fracción pequeña. Así el zigzag queda casi óptimo y el benchmark no discrimina entre métodos.
 
 ### Limitaciones identificadas
 
@@ -65,11 +82,13 @@ Registro de versiones del código, con sus decisiones de diseño y los resultado
 2. **Evaluación costosa.** Cada movimiento de búsqueda local reevalúa el tour completo con `split`, de costo O(n²) en el peor caso. Por eso el presupuesto efectivo de búsqueda es bajo.
 3. **Búsqueda local muestreada y no exhaustiva.** Diez movimientos al azar por operador no garantizan llegar a un óptimo local.
 4. **Rendimiento en Python puro.** Sin compilación, los experimentos completos no caben en una sesión de Colab.
+5. **Benchmark de huertos poco discriminante.** Con todos los pasillos obligatorios y traslados baratos, el zigzag es casi óptimo (ahorro medio de 0,52 %). Hay que revisar el diseño de las instancias: inspección de un subconjunto de pasillos (por ejemplo, hileras con alerta), varias bases o puntos de despegue, baterías más ajustadas, traslados solo por cabeceras y vientos más fuertes.
 
 ### Cambios planificados para v0.2.0
 
 1. Búsqueda local por rutas con evaluación incremental (delta): mover, intercambiar e invertir tareas dentro de cada vuelo y entre vuelos, calculando solo el cambio de costo.
 2. Compilación de `split` con numba.
 3. Reinicio parcial de la población cuando pierde diversidad.
+4. Rediseño del benchmark de huertos para que discrimine entre métodos (limitación 5).
 
 Criterio de éxito: con el mismo protocolo, reducir el gap en gdb por debajo de 1 % y en la muestra val/egl por debajo de 3 %, sin aumentar el tiempo por corrida.
