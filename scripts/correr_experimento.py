@@ -25,14 +25,17 @@ def cargar(ruta: str):
 
 
 def una_corrida(args):
-    ruta, selector, semilla, presupuesto, modo = args
+    ruta, selector, semilla, presupuesto, modo, metodo = args
     inst = cargar(ruta)
     if modo == "v0.1.0":
         params = Parametros.v010(presupuesto=presupuesto)
     elif modo == "v0.2.0":
         params = Parametros.v020(presupuesto=presupuesto)
+    elif modo == "v0.3.0":
+        params = Parametros.v030(presupuesto=presupuesto)
     else:
         params = Parametros(presupuesto=presupuesto)
+    params.metodo = metodo
     res = resolver(inst, selector, semilla, params)
     verificar(inst, res.mejor)
     bks = inst.mejor_conocida
@@ -45,6 +48,7 @@ def una_corrida(args):
         "version_codigo": __version__,
         "configuracion": modo,
         "instancia": inst.nombre,
+        "metodo": metodo,
         "selector": selector,
         "semilla": semilla,
         "costo": round(res.mejor.costo, 6),
@@ -65,7 +69,9 @@ def main():
     ap.add_argument("--selectores", nargs="+", default=["fijo", "aleatorio", "ruleta", "qlearning", "qlearning_ep"])
     ap.add_argument("--semillas", type=int, default=30)
     ap.add_argument("--presupuesto", type=int, default=200_000)
-    ap.add_argument("--version", default="actual", choices=["actual", "v0.2.0", "v0.1.0"],
+    ap.add_argument("--metodos", nargs="+", default=["memetico"], choices=["memetico", "multiarranque"],
+                    help="multiarranque: ablación sin población ni cruce (v0.4.0)")
+    ap.add_argument("--version", default="actual", choices=["actual", "v0.3.0", "v0.2.0", "v0.1.0"],
                     help="configuración del algoritmo: la actual o la de una versión anterior, para reproducirla")
     ap.add_argument("--modo-bl", default=None, choices=["rutas", "tour"],
                     help="(compatibilidad) --modo-bl tour equivale a --version v0.1.0")
@@ -79,10 +85,12 @@ def main():
     if not rutas:
         sys.exit(f"No hay instancias para {a.instancias}")
     version = "v0.1.0" if a.modo_bl == "tour" else a.version
-    tareas = [(r, s, k, a.presupuesto, version) for r in rutas for s in a.selectores for k in range(a.semillas)]
+    tareas = [(r, s, k, a.presupuesto, version, m) for r in rutas for m in a.metodos
+              for s in a.selectores for k in range(a.semillas)]
     Path(a.salida).parent.mkdir(parents=True, exist_ok=True)
     print(f"carpmh {__version__} (configuración: {version})")
-    print(f"{len(rutas)} instancias x {len(a.selectores)} selectores x {a.semillas} semillas = {len(tareas)} corridas")
+    print(f"{len(rutas)} instancias x {len(a.metodos)} métodos x {len(a.selectores)} selectores x "
+          f"{a.semillas} semillas = {len(tareas)} corridas")
 
     hechas = set()
     columnas_previas = None
@@ -91,8 +99,8 @@ def main():
         with open(a.salida, newline="") as f:
             lector = csv.DictReader(f)
             columnas_previas = lector.fieldnames
-            hechas = {(r["instancia"], r["selector"], int(r["semilla"])) for r in lector}
-        tareas = [t for t in tareas if (Path(t[0]).stem, t[1], t[2]) not in hechas]
+            hechas = {(r["instancia"], r["selector"], int(r["semilla"]), r.get("metodo", "memetico")) for r in lector}
+        tareas = [t for t in tareas if (Path(t[0]).stem, t[1], t[2], t[5]) not in hechas]
         print(f"Reanudando: {len(hechas)} corridas ya guardadas, faltan {len(tareas)}")
     if not tareas:
         print("Nada que correr.")

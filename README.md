@@ -10,7 +10,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"      # numpy, scipy, pandas y pytest
 pip install matplotlib       # opcional, para las figuras de huertos
-pytest -q                    # 16 pruebas
+pytest -q                    # 19 pruebas
 ```
 
 ## Colab
@@ -37,7 +37,8 @@ carpmh/
   huerto.py       Huertos y campos con varios cuarteles, modelo energético de Zeng (2019), métricas
   estadistica.py  Friedman, Wilcoxon + Holm, A12 de Vargha-Delaney
 scripts/
-  correr_experimento.py   Corre selectores x instancias x semillas -> CSV
+  correr_experimento.py   Corre métodos x selectores x instancias x semillas -> CSV
+  sensibilidad.py         Sensibilidad de los parámetros de un selector (uno a la vez)
   analizar.py             Resumen y pruebas estadísticas de un CSV
   generar_huertos.py      Benchmark de huertos (JSON)
   comparar_huerto.py      Zigzag frente al memético en un huerto, con figuras
@@ -64,11 +65,21 @@ python scripts/correr_experimento.py --instancias "datos/campos/*.json" --presup
 python scripts/analizar.py resultados/e3_campos.csv --metrica energia_improductiva
 python scripts/comparar_huerto.py --cuarteles 4 --viento 0 4 --irregularidad 0.3
 
+# Ablación del componente evolutivo (memético frente a multiarranque)
+python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --metodos memetico multiarranque \
+    --selectores fijo qlearning_ep --semillas 30 --salida resultados/ablacion_gdb.csv --procesos 4
+
+# Sensibilidad de los parámetros de qlearning_ep
+python scripts/sensibilidad.py --instancias datos/instancias/gdb20.dat datos/instancias/egl-e1-A.dat \
+    --semillas 10 --salida resultados/sensibilidad.csv --procesos 4
+
 # Reproducir versiones anteriores
 python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --version v0.1.0 \
     --presupuesto 50000 --semillas 3 --salida resultados/v010_gdb.csv
 python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --version v0.2.0 \
     --presupuesto 200000 --semillas 3 --salida resultados/v020_gdb.csv
+python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --version v0.3.0 \
+    --presupuesto 200000 --semillas 3 --salida resultados/v030_gdb.csv
 ```
 
 ## Decisiones de diseño
@@ -80,9 +91,9 @@ python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --
 - **Selector y recompensa.** En cada episodio de búsqueda local, el selector elige un vecindario por paso, que se aplica hasta su óptimo local, y recibe `r = (C_antes − C_después) / C_antes`. El estado de `qlearning` tiene 18 valores: fase del presupuesto (3) × tendencia de mejora reciente (3) × diversidad de la población (2). El de `qlearning_ep` tiene 30: fase (3) × último vecindario del episodio (5) × si mejoró (2). Desde v0.3.0 no se repite el vecindario recién aplicado, con cualquier selector.
 - **Verificación.** Cada corrida verifica la factibilidad y recalcula el costo de forma independiente (`verificar`).
 
-## Estado actual (v0.3.0)
+## Estado actual (v0.4.0)
 
-Con 200 000 evaluaciones, el gap medio frente a la BKS es de 0,6 % en gdb (óptimo en 19 de 23 instancias) y de 2,2 % en una muestra de val y egl. En campos con varios cuarteles, el memético reduce cerca del 20 % de la energía improductiva respecto del zigzag. El selector `qlearning_ep` (Q-learning con estado de episodio) obtiene el mejor ranking en los tres conjuntos, con diferencias pequeñas; el experimento E2 con 30 semillas está pendiente. Detalles en `docs/bitacora.md`.
+Con 200 000 evaluaciones, el gap medio frente a la BKS es de 0,5 % en gdb (óptimo en 19 de 23 instancias) y de 1,8 % en una muestra de val y egl. En campos con varios cuarteles, el memético reduce cerca del 20 % de la energía improductiva respecto del zigzag. La ablación muestra que el memético nunca pierde frente a un multiarranque con la misma búsqueda local, y lo supera ampliamente en las instancias grandes. `qlearning_ep` obtiene el mejor ranking en los campos y en val/egl, con diferencias pequeñas; el experimento E2 con 30 semillas está pendiente. Detalles en `docs/bitacora.md`.
 
 ## Bitácora
 

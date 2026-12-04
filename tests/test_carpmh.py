@@ -123,3 +123,20 @@ def test_qlearning_episodio_no_repite():
     res = resolver(inst, "qlearning_ep", 0, Parametros(presupuesto=5000))
     verificar(inst, res.mejor)
     assert all(u > 0 for u in res.usos.values())
+
+
+def test_v030_reproducible():
+    import pandas as pd
+
+    df = pd.read_csv(Path(__file__).resolve().parents[1] / "docs/linea_base/v0.3.0_gdb_200k.csv")
+    fila = df[(df.instancia == "gdb8") & (df.selector == "qlearning_ep") & (df.semilla == 1)].iloc[0]
+    res = resolver(leer_dat(DATOS / "gdb8.dat"), "qlearning_ep", 1, Parametros.v030(presupuesto=200000))
+    assert res.mejor.costo == fila.costo
+
+
+@pytest.mark.parametrize("metodo", ["multiarranque", "memetico"])
+def test_metodos_y_reinicio(metodo):
+    inst = leer_dat(DATOS / "gdb8.dat")
+    res = resolver(inst, "fijo", 0, Parametros(presupuesto=20000, metodo=metodo, reinicio_tras=20))
+    verificar(inst, res.mejor)
+    assert res.extra["metodo"] == metodo

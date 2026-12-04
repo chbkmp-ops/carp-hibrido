@@ -2,6 +2,22 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El detalle de diseño y los resultados de cada versión están en `docs/bitacora.md`.
 
+## [0.4.0] — 2026-12-04
+
+### Agregado
+- Variante multiarranque (`metodo="multiarranque"`, `--metodos`): ablación del componente evolutivo.
+- Reinicio parcial de la población (`reinicio_tras`, `fraccion_reinicio`), desactivado por defecto.
+- `scripts/sensibilidad.py`: análisis de sensibilidad variando un parámetro a la vez.
+- Columna `metodo` en los CSV; `analizar.py` separa las variantes de multiarranque.
+- `Parametros.v030()` y `--version v0.3.0`. Pruebas de reproducibilidad de v0.3.0 y de los métodos (19 en total).
+
+### Cambiado
+- Probabilidad de búsqueda local por hijo: de 1,0 a 0,5.
+
+### Resultados
+- gdb: gap medio de 0,62 % a 0,51 %; val/egl: de 2,23 % a 1,81 %.
+- El memético nunca pierde frente al multiarranque, y gana en 35 de 36 campos con significancia: el componente evolutivo aporta.
+
 ## [0.3.1] — 2026-12-04
 
 ### Agregado

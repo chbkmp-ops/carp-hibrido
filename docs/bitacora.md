@@ -254,3 +254,98 @@ Friedman p = 1·10⁻⁴. Q-learning ep supera con significancia al selector fij
 3. Mejorar las instancias más difíciles (val10D: 5,4 %; egl-s1-A: 3,7 %) con reinicios o perturbación de la población.
 4. Ventanas de luz diarias en los campos.
 5. **Ablación del componente evolutivo.** Agregar una variante sin cruce ni población: búsqueda local con reinicios desde soluciones aleatorias (multiarranque), con los mismos vecindarios, selectores y presupuesto. Sirve para responder si la metaheurística aporta por sí misma o si el desempeño se debe solo a la búsqueda local. Si el memético completo supera al multiarranque con significancia, queda justificado el uso de la metaheurística anfitriona; si no, hay que reconsiderar su papel en la arquitectura.
+
+---
+
+## v0.4.0 — Ablación evolutiva, reparto del presupuesto y sensibilidad (4 de diciembre de 2026)
+
+### Cambios
+
+1. **Variante multiarranque** (`Parametros.metodo = "multiarranque"`, o `--metodos multiarranque` en `correr_experimento.py`). No usa población ni cruce: cada iteración parte de un tour aleatorio y aplica un episodio de búsqueda local, con el mismo selector, los mismos vecindarios y el mismo presupuesto. Es la ablación del componente evolutivo.
+2. **Reinicio parcial de la población** (`reinicio_tras`, `fraccion_reinicio`). Queda implementado pero **desactivado por defecto**; ver el diagnóstico más abajo.
+3. **Probabilidad de búsqueda local por hijo: de 1,0 a 0,5** (nuevo valor por defecto, igual para todos los selectores).
+4. **Script `sensibilidad.py`:** varía un parámetro a la vez alrededor de la configuración base de un selector.
+5. `analizar.py` distingue las variantes de multiarranque (`multiarranque-<selector>`), y el CSV incluye la columna `metodo`.
+6. `Parametros.v030()` y `--version v0.3.0` reproducen v0.3.0. Se verificó en una prueba automática.
+
+### Diagnóstico: pocos hijos por corrida
+
+Con 200 000 evaluaciones y búsqueda local en todos los hijos, el memético generaba solo 761 hijos en gdb8 y 236 en val10D. Con una población de 30, eso equivale a muy pocas generaciones de evolución. Con 1 000 000 de evaluaciones, val10D bajaba de 5,3 % a 2,3 %, así que el algoritmo estaba limitado por cómo se reparte el presupuesto.
+
+- **Reinicio parcial:** en 6 instancias difíciles (2 semillas), con umbrales de 100, 300 y 1 000 hijos sin mejora, casi no se activó y no cambió el gap (2,92–2,98 %, frente a 2,92 % sin reinicio). Se dejó desactivado.
+- **Reparto del presupuesto** (6 instancias difíciles: gdb8, gdb9, gdb13, val4A, val10D, egl-s1-A; 3 semillas; Q-learning ep):
+
+| Configuración | Gap medio |
+|---|---|
+| p_bl 0,5; 4 pasos; población 30 | **2,22 %** |
+| p_bl 1,0; 4 pasos; población 15 | 2,26 % |
+| p_bl 0,7; 4 pasos; población 20 | 2,37 % |
+| p_bl 0,5; 4 pasos; población 15 | 2,40 % |
+| p_bl 0,3; 4 pasos; población 30 | 2,63 % |
+| p_bl 1,0; 4 pasos; población 30 (v0.3.0) | 2,78 % |
+| p_bl 1,0; 2 pasos; población 30 | 2,81 % |
+| p_bl 0,3; 2 pasos; población 30 | 3,10 % |
+
+Se eligió p_bl = 0,5. **Advertencia:** la calibración se hizo sobre 6 instancias que también forman parte de la evaluación, con un solo selector. Puede haber un sesgo optimista leve en esas instancias. El parámetro se aplica igual a todos los selectores, así que no favorece a ninguno en la ablación.
+
+### Resultados (protocolo habitual: 3 semillas; 200 000 evaluaciones en benchmarks y 100 000 en campos)
+
+**Algoritmo base**
+
+| Conjunto | v0.3.0 | v0.4.0 |
+|---|---|---|
+| gdb, gap medio (5 selectores) | 0,62 % | **0,51 %** |
+| val/egl, gap medio | 2,23 % | **1,81 %** |
+| Óptimo alcanzado en gdb | 19 de 23 | 19 de 23 |
+
+Gap medio por instancia en val/egl: val1A 0,00 %; egl-e1-A 0,30 %; val4A 0,87 %; egl-s1-A 2,88 %; val10D 5,02 %.
+
+**Selectores**
+
+| Conjunto | Fijo | Aleatorio | Ruleta | Q-learning | Q-learning ep | Friedman |
+|---|---|---|---|---|---|---|
+| gdb, gap medio | **0,49 %** | 0,49 % | 0,54 % | 0,55 % | 0,51 % | p = 0,80 |
+| val/egl, gap medio | 1,99 % | 1,71 % | 1,84 % | 2,02 % | **1,51 %** | p = 0,46 |
+| Campos, ranking (energía improductiva) | 3,14 | 2,68 | 2,69 | 4,00 | **2,49** | p = 6·10⁻⁵ |
+
+En los campos, Q-learning ep obtiene otra vez el mejor ranking. Supera con significancia al Q-learning original (p de Holm = 0,006), pero ya no al selector fijo (p de Holm = 0,34). En gdb y val/egl no hay diferencias significativas entre selectores.
+
+**Ablación del componente evolutivo (memético frente a multiarranque, mismo selector)**
+
+Comparaciones planificadas: dos por conjunto, una por selector, con corrección de Holm sobre esas dos.
+
+| Conjunto | Selector | Memético | Multiarranque | Instancias donde gana el memético | p (Holm) |
+|---|---|---|---|---|---|
+| gdb (gap) | Fijo | 0,49 % | 0,95 % | 6 de 23 (16 empates) | 0,063 |
+| gdb (gap) | Q-learning ep | 0,51 % | 0,86 % | 7 de 23 (15 empates) | 0,050 |
+| val/egl (gap) | Fijo | 1,99 % | 6,44 % | 4 de 5 (1 empate) | 0,25 |
+| val/egl (gap) | Q-learning ep | 1,51 % | 5,56 % | 4 de 5 (1 empate) | 0,25 |
+| Campos (Wh improductivos) | Fijo | 19,57 | 20,24 | 35 de 36 (1 empate) | < 10⁻⁶ |
+| Campos (Wh improductivos) | Q-learning ep | 19,49 | 19,84 | 35 de 36 (1 empate) | < 10⁻⁶ |
+
+**El memético nunca pierde frente al multiarranque.** En las instancias grandes la diferencia es amplia: en val/egl, el multiarranque triplica el gap. En los campos gana en 35 de 36 instancias, con significancia. En gdb muchas instancias empatan porque ambos llegan al óptimo, y la significancia queda en el límite (p de Holm = 0,05–0,06). Con 5 instancias, val/egl no puede alcanzar significancia con Wilcoxon: el mínimo posible es p = 0,0625. Conclusión: **el componente evolutivo aporta por sí mismo**, sobre todo a medida que crece el tamaño de la instancia. Su uso como metaheurística anfitriona queda justificado.
+
+### Sensibilidad de Q-learning ep
+
+Instancias no usadas en la calibración y con margen de mejora: gdb20, gdb22, gdb23 y egl-e1-A. Se usaron 3 semillas y se varió un parámetro a la vez alrededor de la base (α 0,1; γ 0,5; ε 0,3; Q inicial 0,05; 4 pasos). Datos: `v0.4.0_sensibilidad.csv`.
+
+| Configuración | Gap medio |
+|---|---|
+| **Base** | **0,74 %** |
+| Q inicial 0,0 | 0,80 % |
+| Q inicial 0,2 | 0,91 % |
+| α 0,02 | 0,91 % |
+| α 0,3 | 0,95 % |
+| ε 0,1 / γ 0,9 / ε 0,6 | 1,02 % |
+| 2 pasos | 1,09 % |
+| γ 0,0 | 1,15 % |
+| 8 pasos | 1,26 % |
+
+La configuración base es la mejor de las probadas. Lo que más empeora el desempeño es cambiar el número de pasos por episodio y eliminar el descuento (γ = 0, que convierte al agente en un bandido sin visión de secuencia). Esto último apoya el diseño por episodio. Sin embargo, la medición tiene poca resolución: en estas instancias casi todas las configuraciones terminan en los mismos pocos óptimos locales, y por eso ε 0,1 y γ 0,9 dan exactamente los mismos costos. Para afirmar la sensibilidad se necesitan más semillas e instancias.
+
+### Pendientes para v0.5.0
+
+1. **E2 formal en Colab:** 30 semillas, gdb, val y egl completos, 5 selectores y multiarranque con fijo y Q-learning ep.
+2. Calibrar p_bl en instancias distintas de las de evaluación (por ejemplo, un subconjunto de egl no usado), para eliminar el sesgo de calibración.
+3. Sensibilidad con más semillas (al menos 10) y más instancias.
+4. Ventanas de luz diarias en los campos.

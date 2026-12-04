@@ -19,6 +19,9 @@ def main():
     ap.add_argument("--metrica", default="gap", help="gap (benchmarks) o costo (huertos)")
     a = ap.parse_args()
     df = pd.read_csv(a.csv)
+    # Variante = selector, o "multiarranque-<selector>" en la ablación evolutiva
+    if "metodo" in df.columns:
+        df["selector"] = [s if m == "memetico" else f"{m}-{s}" for m, s in zip(df["metodo"], df["selector"])]
 
     resumen = df.groupby(["instancia", "selector"])[a.metrica].agg(["mean", "std", "min"]).unstack("selector")
     pd.set_option("display.width", 200)
