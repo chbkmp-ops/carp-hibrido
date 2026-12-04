@@ -76,6 +76,8 @@ Q-learning obtiene el mejor ranking, pero la diferencia no es significativa: Fri
 - **Frente al zigzag:** el memético ahorra en promedio solo 0,52 % de energía (entre 0 y 1,34 % según la instancia) y usa casi los mismos vuelos (3,7 frente a 3,9). El ahorro es mayor con viento (0,70 % frente a 0,34 %) y en huertos irregulares (0,85 % frente a 0,20 %).
 - **Interpretación:** con el modelo actual, la energía de recorrer los pasillos a velocidad de captura domina el costo, porque es obligatoria e igual para cualquier ruta. Lo que la planificación puede optimizar, los traslados y el reparto en vuelos, es una fracción pequeña. Así el zigzag queda casi óptimo y el benchmark no discrimina entre métodos.
 
+**Energía improductiva.** Al descomponer la energía de esas 48 instancias, la parte obligatoria (recorrer cada pasillo en su sentido más barato) representa en promedio el 95,5 % del total. Solo el 4,5 % depende de la ruta: traslados, regresos a la base y penalización por sentido contra el viento. Sobre esa parte, el memético reduce en promedio 11,5 % respecto del zigzag (mediana 10,1 %, máximo 40,0 %). Medida sobre la energía total, la mejora se diluye y queda en 0,5 %.
+
 ### Limitaciones identificadas
 
 1. **Calidad insuficiente para el experimento E1.** El gap de 2–14 % está lejos del estado del arte, que llega al óptimo en casi todo gdb y a menos de 1 % en val y egl. Mientras sea así, las comparaciones de selectores (E2) no son concluyentes.
@@ -92,3 +94,19 @@ Q-learning obtiene el mejor ranking, pero la diferencia no es significativa: Fri
 4. Rediseño del benchmark de huertos para que discrimine entre métodos (limitación 5).
 
 Criterio de éxito: con el mismo protocolo, reducir el gap en gdb por debajo de 1 % y en la muestra val/egl por debajo de 3 %, sin aumentar el tiempo por corrida.
+
+---
+
+## Supuestos de modelado acordados (3 de diciembre de 2026)
+
+Sin datos de terreno todavía, se fijan estos supuestos de trabajo, que se revisarán cuando haya información de los huertos:
+
+1. **Cobertura completa.** Todos los pasillos de cada cuartel deben recorrerse.
+2. **Punto de partida fijo en una esquina** del huerto. No hay despegue móvil por ahora.
+3. **Objetivo operativo:** cubrir la mayor cantidad de cuarteles por día, idealmente al menos los de un tipo de fruta.
+4. **Visibilidad.** Las horas de luz solar adecuada para la captura limitan el tiempo útil de vuelo de cada día. Esto se modelará más adelante como ventanas de tiempo diarias.
+5. **Métricas.** Además de la energía total, se reporta la energía improductiva (total menos la energía obligatoria de los pasillos), el número de vuelos y el tiempo de misión.
+
+Parámetros pendientes de terreno: distancia de la base a cada cuartel, tiempo de cambio de batería, duración de las ventanas de luz útil y velocidad e intensidad típicas del viento.
+
+Consecuencia para el modelo: el problema pasa de un cuartel aislado a un huerto con varios cuarteles. En un nivel se decide qué cuarteles cubrir en cada día (selección limitada por el tiempo útil); en el otro, la ruta completa dentro de cada cuartel (CARP con cobertura total). Esta estructura encaja con la arquitectura jerárquica del proyecto.
