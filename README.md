@@ -91,9 +91,9 @@ python scripts/correr_experimento.py --instancias "datos/instancias/gdb*.dat" --
 - **Selector y recompensa.** En cada episodio de búsqueda local, el selector elige un vecindario por paso, que se aplica hasta su óptimo local, y recibe `r = (C_antes − C_después) / C_antes`. El estado de `qlearning` tiene 18 valores: fase del presupuesto (3) × tendencia de mejora reciente (3) × diversidad de la población (2). El de `qlearning_ep` tiene 30: fase (3) × último vecindario del episodio (5) × si mejoró (2). Desde v0.3.0 no se repite el vecindario recién aplicado, con cualquier selector.
 - **Verificación.** Cada corrida verifica la factibilidad y recalcula el costo de forma independiente (`verificar`).
 
-## Estado actual (v0.4.0)
+## Estado actual (v0.4.1)
 
-Con 200 000 evaluaciones, el gap medio frente a la BKS es de 0,5 % en gdb (óptimo en 19 de 23 instancias) y de 1,8 % en una muestra de val y egl. En campos con varios cuarteles, el memético reduce cerca del 20 % de la energía improductiva respecto del zigzag. La ablación muestra que el memético nunca pierde frente a un multiarranque con la misma búsqueda local, y lo supera ampliamente en las instancias grandes. `qlearning_ep` obtiene el mejor ranking en los campos y en val/egl, con diferencias pequeñas; el experimento E2 con 30 semillas está pendiente. Detalles en `docs/bitacora.md`.
+Con 200 000 evaluaciones, el gap medio frente a la BKS es de 0,5 % en gdb (óptimo en 19 de 23 instancias) y de 1,8 % en una muestra de val y egl. En campos con varios cuarteles, el memético reduce cerca del 20 % de la energía improductiva respecto del zigzag. Con 30 semillas en gdb, el memético supera con significancia a un multiarranque con la misma búsqueda local: el componente evolutivo aporta. Entre selectores, `qlearning_ep` es el mejor en los campos, pero en gdb un selector fijo es levemente mejor (diferencia despreciable). El E2 completo con los 5 selectores está pendiente. Detalles en `docs/bitacora.md`.
 
 ## Bitácora
 

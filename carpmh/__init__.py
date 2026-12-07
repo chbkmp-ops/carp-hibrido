@@ -1,6 +1,6 @@
 """carpmh: metaheurísticas híbridas con aprendizaje por refuerzo para CARP."""
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 
 from .instancia import Instancia, leer_dat, desde_aristas
 from .solucion import Evaluador, Solucion, verificar

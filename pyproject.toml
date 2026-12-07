@@ -1,6 +1,6 @@
 [project]
 name = "carpmh"
-version = "0.4.0"
+version = "0.4.1"
 description = "Metaheurísticas híbridas con aprendizaje por refuerzo para CARP en huertos en hilera"
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy", "pandas"]

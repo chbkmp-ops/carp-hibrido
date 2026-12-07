@@ -7,3 +7,5 @@ resultados/*
 datos/huertos/
 datos/campos/
 *.egg-info/
+.DS_Store
+docs/linea_base/_originales_colab/

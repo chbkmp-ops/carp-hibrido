@@ -2,6 +2,19 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El detalle de diseño y los resultados de cada versión están en `docs/bitacora.md`.
 
+## [0.4.1] — 2026-12-07
+
+### Corregido
+- `--reanudar` mezclaba corridas de distintas versiones o presupuestos en un mismo CSV. Ahora solo reanuda archivos con la misma versión del código, configuración y presupuesto, y rechaza los anteriores a v0.4.1.
+
+### Agregado
+- Columna `presupuesto` en los CSV.
+- El notebook incluye la versión en el nombre de los archivos de salida.
+
+### Resultados (Colab, v0.4.0)
+- Ablación con 30 semillas en gdb: el memético supera al multiarranque con significancia (p de Holm = 0,004).
+- Con 30 semillas en gdb, el selector fijo es levemente mejor que Q-learning ep (0,52 % frente a 0,57 %, p = 0,006, efecto despreciable).
+
 ## [0.4.0] — 2026-12-04
 
 ### Agregado

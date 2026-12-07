@@ -349,3 +349,68 @@ La configuración base es la mejor de las probadas. Lo que más empeora el desem
 2. Calibrar p_bl en instancias distintas de las de evaluación (por ejemplo, un subconjunto de egl no usado), para eliminar el sesgo de calibración.
 3. Sensibilidad con más semillas (al menos 10) y más instancias.
 4. Ventanas de luz diarias en los campos.
+
+---
+
+## Resultados en Colab con v0.4.0 y corrección v0.4.1 (7 de diciembre de 2026)
+
+### Archivos recibidos y validez
+
+| Archivo original | Contenido | Validez | Nombre en `docs/linea_base/` |
+|---|---|---|---|
+| `e2_gdb_ablacion.csv` | gdb, memético y multiarranque con fijo y Q-learning ep, 30 semillas, presupuesto 200 000; 2 760 corridas, todas `version_codigo` 0.4.0 | **Válido** | `v0.4.0_colab_e2_gdb_ablacion_30s.csv` |
+| `e3_campos.csv` | Campos, 5 selectores, 10 semillas, presupuesto 100 000; v0.4.0 | **Válido, incompleto:** 1 737 de 1 800 corridas (falta `campo_c6_i0.3_vy_s1` y `campo_c6_i0.3_vy_s0` está a medias) | `v0.4.0_colab_e3_campos_10s_parcial.csv` |
+| `e2_gdb.csv` | gdb, 5 selectores, 30 semillas, presupuesto 200 000 | **Inválido:** mezcla tres versiones | `INVALIDO_colab_e2_gdb_mezcla_versiones.csv` |
+
+**Por qué `e2_gdb.csv` es inválido.** El archivo ya existía en Drive con la prueba de v0.1.0 (2 semillas, presupuesto 10 000). La corrida se lanzó con `--reanudar` sobre ese mismo nombre en distintos momentos, así que contiene:
+
+- 184 filas de v0.1.0 con presupuesto 10 000 (semillas 0 y 1);
+- un tramo generado con v0.3.0. Se identificó reproduciendo filas: por ejemplo, gdb9, fijo, semilla 3 da 315 con v0.3.0 y 311 con v0.4.0, y el archivo dice 315;
+- un tramo final, desde la fila 2 676, generado con v0.4.0.
+
+Además, al reanudar se conservaron las columnas del archivo original, que no registraban la versión, así que la mezcla no era visible. La falla es de diseño de `--reanudar` y se corrige en v0.4.1.
+
+### Corrección v0.4.1
+
+- `--reanudar` solo continúa un archivo generado con la **misma versión del código, la misma configuración y el mismo presupuesto**. En otro caso se detiene con un mensaje, y también rechaza archivos anteriores a v0.4.1.
+- Nueva columna `presupuesto` en cada fila.
+- En el notebook, los nombres de salida incluyen la versión (`e2_gdb_v0.4.1.csv`), así que actualizar el código crea un archivo nuevo en vez de mezclar.
+- La versión 0.4.1 no cambia el algoritmo: sus resultados son idénticos a los de v0.4.0.
+
+### Resultado 1: ablación del componente evolutivo con 30 semillas (gdb)
+
+| Selector | Memético | Multiarranque | Instancias (gana / empata / pierde) | p (Wilcoxon, Holm) | A12 |
+|---|---|---|---|---|---|
+| Fijo | 0,52 % | 0,96 % | 12 / 11 / 0 | **0,004** | 0,55 |
+| Q-learning ep | 0,57 % | 0,93 % | 10 / 12 / 1 | **0,004** | 0,54 |
+
+**Con 30 semillas se confirma que el componente evolutivo aporta**, con significancia en gdb. En las instancias donde no hay diferencia, ambos llegan al óptimo. El tamaño del efecto calculado sobre todas las corridas es pequeño, porque la mitad de las instancias empata. Tiempo en Colab: 11,4 s por corrida en promedio.
+
+### Resultado 2: fijo frente a Q-learning ep con 30 semillas (gdb, memético)
+
+| | Fijo | Q-learning ep |
+|---|---|---|
+| Gap medio | **0,52 %** | 0,57 % |
+| Instancias donde es mejor | 11 | 1 (11 empates) |
+
+Wilcoxon da p = 0,006: **en gdb, el selector fijo es significativamente mejor que Q-learning ep**, aunque la diferencia es de 0,05 puntos y el efecto es despreciable (A12 = 0,52). Esto corrige la impresión de las corridas con 3 semillas, donde Q-learning ep aparecía primero en el ranking de algunos conjuntos.
+
+### Resultado 3: campos con 10 semillas (34 instancias completas)
+
+| | Q-learning ep | Aleatorio | Ruleta | Fijo | Q-learning |
+|---|---|---|---|---|---|
+| Ranking promedio | **2,27** | 2,44 | 2,88 | 3,12 | 4,29 |
+| Reducción de energía improductiva frente al zigzag | **20,6 %** | 20,6 % | 20,5 % | 20,4 % | 20,0 % |
+
+Friedman da p = 3·10⁻⁸. Q-learning ep supera con significancia al Q-learning original (p de Holm = 0,0002). Frente al selector fijo (p de Holm = 0,08) y a la ruleta (0,08) no alcanza la significancia después de corregir. Todos los efectos son despreciables (A12 entre 0,49 y 0,51).
+
+### Lectura conjunta para H1
+
+1. El componente evolutivo sí aporta: es un resultado robusto, con 30 semillas.
+2. Un Q-learning mal diseñado empeora a la metaheurística (`qlearning` es último en todos los conjuntos). Un diseño adecuado (`qlearning_ep`) la iguala o la mejora levemente en los campos, pero **no supera a un selector fijo bien diseñado** en los benchmarks clásicos. Las diferencias entre selectores razonables son del orden de décimas de punto y con efecto despreciable.
+3. Hipótesis de trabajo: con cuatro vecindarios que se complementan y una política de no repetición, el espacio de decisiones es tan pequeño que una rotación fija ya es casi óptima. El aprendizaje por refuerzo debería aportar más donde las decisiones importan más: más vecindarios o vecindarios con costos muy distintos, o decisiones sobre parámetros además de operadores.
+
+### Pendiente inmediato en Colab (con v0.4.1)
+
+1. **E2 de gdb con 5 selectores.** La ablación ya cubre fijo y Q-learning ep con v0.4.0; faltan aleatorio, ruleta y qlearning. Lo más simple y limpio es correr los 5 selectores en un archivo nuevo (el notebook ya genera `e2_gdb_v0.4.1.csv`). Son unas 3 450 corridas: aproximadamente 5–6 horas en Colab, que se pueden hacer en varias sesiones con `--reanudar`.
+2. **Completar los campos.** Al volver a ejecutar la celda 8 se crea `e3_campos_v0.4.1.csv`; el archivo parcial de v0.4.0 se conserva como referencia.

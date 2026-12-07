@@ -49,6 +49,7 @@ def una_corrida(args):
         "configuracion": modo,
         "instancia": inst.nombre,
         "metodo": metodo,
+        "presupuesto": presupuesto,
         "selector": selector,
         "semilla": semilla,
         "costo": round(res.mejor.costo, 6),
@@ -99,7 +100,20 @@ def main():
         with open(a.salida, newline="") as f:
             lector = csv.DictReader(f)
             columnas_previas = lector.fieldnames
-            hechas = {(r["instancia"], r["selector"], int(r["semilla"]), r.get("metodo", "memetico")) for r in lector}
+            filas = list(lector)
+        # Solo se reanuda un archivo generado con la misma versión del código,
+        # la misma configuración y el mismo presupuesto (v0.4.1). Así no se
+        # mezclan corridas de versiones distintas en un mismo experimento.
+        requeridas = {"version_codigo", "configuracion", "presupuesto"}
+        if not requeridas <= set(columnas_previas or []):
+            sys.exit(f"No se puede reanudar {a.salida}: fue generado por una versión anterior a 0.4.1 "
+                     "(no registra versión ni presupuesto). Use otro nombre de --salida.")
+        previas = {(r["version_codigo"], r["configuracion"], int(float(r["presupuesto"]))) for r in filas}
+        actual = (__version__, version, a.presupuesto)
+        if previas != {actual}:
+            sys.exit(f"No se puede reanudar {a.salida}: contiene corridas con (versión, configuración, presupuesto) = "
+                     f"{sorted(previas)} y ahora se pide {actual}. Use otro nombre de --salida.")
+        hechas = {(r["instancia"], r["selector"], int(r["semilla"]), r.get("metodo", "memetico")) for r in filas}
         tareas = [t for t in tareas if (Path(t[0]).stem, t[1], t[2], t[5]) not in hechas]
         print(f"Reanudando: {len(hechas)} corridas ya guardadas, faltan {len(tareas)}")
     if not tareas:
