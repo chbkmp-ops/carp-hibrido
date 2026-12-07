@@ -97,7 +97,7 @@ Con 200 000 evaluaciones, el gap medio frente a la BKS es de 0,5 % en gdb (ópti
 
 ## Bitácora
 
-Las decisiones de diseño, los resultados de cada versión y los cambios planificados están en [`docs/bitacora.md`](docs/bitacora.md); el resumen de versiones, en [`CHANGELOG.md`](CHANGELOG.md).
+Las decisiones de diseño, los resultados de cada versión y los cambios planificados están en [`docs/bitacora.md`](docs/bitacora.md); el resumen de versiones, en [`CHANGELOG.md`](CHANGELOG.md). Las referencias del algoritmo, con notas sobre dónde se usa cada una en el código, están en [`docs/referencias.bib`](docs/referencias.bib).
 
 ## Créditos de datos
 

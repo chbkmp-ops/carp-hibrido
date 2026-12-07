@@ -1,0 +1,214 @@
+% Referencias de carp-hibrido
+% Agrupadas por tema. Datos bibliográficos verificados el 7 de diciembre de 2026.
+
+% ---------------------------------------------------------------------------
+% Algoritmos meméticos para CARP (base del algoritmo)
+% ---------------------------------------------------------------------------
+
+@article{lacomme2004,
+  author  = {Lacomme, Philippe and Prins, Christian and Ramdane-Ch{\'e}rif, Wahiba},
+  title   = {Competitive Memetic Algorithms for Arc Routing Problems},
+  journal = {Annals of Operations Research},
+  volume  = {131},
+  number  = {1-4},
+  pages   = {159--185},
+  year    = {2004},
+  doi     = {10.1023/B:ANOR.0000039517.35989.6d},
+  note    = {Esquema implementado en memetico.py: tour gigante, split, cruce OX, población sin costos duplicados}
+}
+
+@article{tang2009,
+  author  = {Tang, Ke and Mei, Yi and Yao, Xin},
+  title   = {Memetic Algorithm With Extended Neighborhood Search for Capacitated Arc Routing Problems},
+  journal = {IEEE Transactions on Evolutionary Computation},
+  volume  = {13},
+  number  = {5},
+  pages   = {1151--1166},
+  year    = {2009},
+  doi     = {10.1109/TEVC.2009.2023449},
+  note    = {MAENS; operador Merge-Split; rival de referencia para E1}
+}
+
+@article{mei2011,
+  author  = {Mei, Yi and Tang, Ke and Yao, Xin},
+  title   = {Decomposition-Based Memetic Algorithm for Multiobjective Capacitated Arc Routing Problem},
+  journal = {IEEE Transactions on Evolutionary Computation},
+  volume  = {15},
+  number  = {2},
+  pages   = {151--165},
+  year    = {2011},
+  doi     = {10.1109/TEVC.2010.2051446},
+  note    = {D-MAENS; base para la extensión multiobjetivo (E4)}
+}
+
+% ---------------------------------------------------------------------------
+% Codificación por tour gigante y split; búsqueda local en ruteo por arcos
+% ---------------------------------------------------------------------------
+
+@article{prins2014,
+  author  = {Prins, Christian and Lacomme, Philippe and Prodhon, Caroline},
+  title   = {Order-First Split-Second Methods for Vehicle Routing Problems: A Review},
+  journal = {Transportation Research Part C: Emerging Technologies},
+  volume  = {40},
+  pages   = {179--200},
+  year    = {2014},
+  doi     = {10.1016/j.trc.2014.01.011},
+  note    = {Principio de solucion.py}
+}
+
+@article{vidal2017,
+  author  = {Vidal, Thibaut},
+  title   = {Node, Edge, Arc Routing and Turn Penalties: Multiple Problems---One Neighborhood Extension},
+  journal = {Operations Research},
+  volume  = {65},
+  number  = {4},
+  pages   = {992--1010},
+  year    = {2017},
+  doi     = {10.1287/opre.2017.1595},
+  note    = {Sentido óptimo de cada servicio dentro de la evaluación de vecinos; evaluación O(1) amortizada}
+}
+
+@article{vidal2022,
+  author  = {Vidal, Thibaut},
+  title   = {Hybrid Genetic Search for the {CVRP}: Open-Source Implementation and {SWAP*} Neighborhood},
+  journal = {Computers \& Operations Research},
+  volume  = {140},
+  pages   = {105643},
+  year    = {2022},
+  doi     = {10.1016/j.cor.2021.105643},
+  note    = {Control de diversidad en algoritmos genéticos híbridos; código abierto}
+}
+
+% ---------------------------------------------------------------------------
+% Diseño de algoritmos meméticos y gestión de la población
+% ---------------------------------------------------------------------------
+
+@techreport{moscato1989,
+  author      = {Moscato, Pablo},
+  title       = {On Evolution, Search, Optimization, Genetic Algorithms and Martial Arts: Towards Memetic Algorithms},
+  institution = {Caltech Concurrent Computation Program},
+  number      = {826},
+  year        = {1989}
+}
+
+@article{krasnogor2005,
+  author  = {Krasnogor, Natalio and Smith, Jim},
+  title   = {A Tutorial for Competent Memetic Algorithms: Model, Taxonomy, and Design Issues},
+  journal = {IEEE Transactions on Evolutionary Computation},
+  volume  = {9},
+  number  = {5},
+  pages   = {474--488},
+  year    = {2005},
+  doi     = {10.1109/TEVC.2005.850260}
+}
+
+@article{sorensen2006,
+  author  = {S{\"o}rensen, Kenneth and Sevaux, Marc},
+  title   = {{MA|PM}: Memetic Algorithms with Population Management},
+  journal = {Computers \& Operations Research},
+  volume  = {33},
+  number  = {5},
+  pages   = {1214--1225},
+  year    = {2006},
+  doi     = {10.1016/j.cor.2004.09.011},
+  note    = {Control de diversidad por distancia entre soluciones}
+}
+
+% ---------------------------------------------------------------------------
+% Selección adaptativa de búsqueda local (antecedente de la hibridación Tipo D)
+% ---------------------------------------------------------------------------
+
+@article{ongkeane2004,
+  author  = {Ong, Yew-Soon and Keane, Andy J.},
+  title   = {Meta-{L}amarckian Learning in Memetic Algorithms},
+  journal = {IEEE Transactions on Evolutionary Computation},
+  volume  = {8},
+  number  = {2},
+  pages   = {99--110},
+  year    = {2004},
+  doi     = {10.1109/TEVC.2003.819944},
+  note    = {Elección adaptativa del método de mejora local; antecedente directo de selectores.py}
+}
+
+@article{ong2006,
+  author  = {Ong, Yew-Soon and Lim, Meng-Hiot and Zhu, Ning and Wong, Kok-Wai},
+  title   = {Classification of Adaptive Memetic Algorithms: A Comparative Study},
+  journal = {IEEE Transactions on Systems, Man, and Cybernetics, Part B: Cybernetics},
+  volume  = {36},
+  number  = {1},
+  pages   = {141--152},
+  year    = {2006},
+  doi     = {10.1109/TSMCB.2005.856143}
+}
+
+% ---------------------------------------------------------------------------
+% Benchmarks CARP (datos en datos/instancias/)
+% ---------------------------------------------------------------------------
+
+@article{golden1983,
+  author  = {Golden, Bruce L. and DeArmon, James S. and Baker, Edward K.},
+  title   = {Computational Experiments with Algorithms for a Class of Routing Problems},
+  journal = {Computers \& Operations Research},
+  volume  = {10},
+  number  = {1},
+  pages   = {47--59},
+  year    = {1983},
+  note    = {Instancias gdb}
+}
+
+@article{benavent1992,
+  author  = {Benavent, Enrique and Campos, Vicente and Corber{\'a}n, {\'A}ngel and Mota, Enrique},
+  title   = {The Capacitated Arc Routing Problem: Lower Bounds},
+  journal = {Networks},
+  volume  = {22},
+  pages   = {669--690},
+  year    = {1992},
+  note    = {Instancias val}
+}
+
+@article{li1996,
+  author  = {Li, Lawrence Y. O. and Eglese, Richard W.},
+  title   = {An Interactive Algorithm for Vehicle Routeing for Winter-Gritting},
+  journal = {Journal of the Operational Research Society},
+  volume  = {47},
+  pages   = {217--228},
+  year    = {1996},
+  note    = {Instancias egl-e y egl-s}
+}
+
+@article{brandao2008,
+  author  = {Brand{\~a}o, Jos{\'e} and Eglese, Richard},
+  title   = {A Deterministic Tabu Search Algorithm for the Capacitated Arc Routing Problem},
+  journal = {Computers \& Operations Research},
+  volume  = {35},
+  number  = {4},
+  pages   = {1112--1126},
+  year    = {2008},
+  note    = {Instancias egl-g}
+}
+
+% ---------------------------------------------------------------------------
+% Modelo energético y protocolo estadístico
+% ---------------------------------------------------------------------------
+
+@article{zeng2019,
+  author  = {Zeng, Yong and Xu, Jie and Zhang, Rui},
+  title   = {Energy Minimization for Wireless Communication With Rotary-Wing {UAV}},
+  journal = {IEEE Transactions on Wireless Communications},
+  volume  = {18},
+  number  = {4},
+  pages   = {2329--2345},
+  year    = {2019},
+  note    = {Modelo de potencia de huerto.py (ModeloZeng)}
+}
+
+@article{vargha2000,
+  author  = {Vargha, Andr{\'a}s and Delaney, Harold D.},
+  title   = {A Critique and Improvement of the {CL} Common Language Effect Size Statistics of {McGraw} and {Wong}},
+  journal = {Journal of Educational and Behavioral Statistics},
+  volume  = {25},
+  number  = {2},
+  pages   = {101--132},
+  year    = {2000},
+  note    = {A12 en estadistica.py}
+}
