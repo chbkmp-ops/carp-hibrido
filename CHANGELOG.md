@@ -2,6 +2,14 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El detalle de diseño y los resultados de cada versión están en `docs/bitacora.md`.
 
+## [Sin publicar]
+
+### Cambiado
+- Notebook, celda 5: se elige `CONJUNTO` (`gdb`, `val` o `egl`) y de ahí salen el patrón de instancias y el nombre del CSV (`e2_<conjunto>_v<versión>.csv`). Antes el nombre decía `e2_gdb` aunque se cambiaran las instancias, y `--reanudar` habría agregado otro conjunto al mismo archivo. Sin cambios en `carpmh`.
+
+### Resultados (Colab, v0.4.1)
+- E2 en gdb con los 5 selectores y 30 semillas (3 450 corridas): fijo 0,52 %, Q-learning ep 0,57 %, aleatorio 0,58 %, ruleta 0,58 %, Q-learning 0,61 %. Friedman p = 9·10⁻⁵; fijo supera con significancia a Q-learning, ruleta y Q-learning ep (Holm), con efectos despreciables. Resultados idénticos a los de v0.4.0 en las corridas comunes.
+
 ## [0.4.1] — 2026-12-07
 
 ### Corregido

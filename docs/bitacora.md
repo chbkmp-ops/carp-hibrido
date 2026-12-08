@@ -414,3 +414,37 @@ Friedman da p = 3·10⁻⁸. Q-learning ep supera con significancia al Q-learnin
 
 1. **E2 de gdb con 5 selectores.** La ablación ya cubre fijo y Q-learning ep con v0.4.0; faltan aleatorio, ruleta y qlearning. Lo más simple y limpio es correr los 5 selectores en un archivo nuevo (el notebook ya genera `e2_gdb_v0.4.1.csv`). Son unas 3 450 corridas: aproximadamente 5–6 horas en Colab, que se pueden hacer en varias sesiones con `--reanudar`.
 2. **Completar los campos.** Al volver a ejecutar la celda 8 se crea `e3_campos_v0.4.1.csv`; el archivo parcial de v0.4.0 se conserva como referencia.
+
+
+## 2026-12-07 — E2 en gdb con los 5 selectores (Colab, v0.4.1)
+
+Archivo: `docs/linea_base/e2_gdb_v0.4.1.csv`. 3 450 corridas: 23 instancias × 5 selectores × 30 semillas, presupuesto 200 000, todas con `carpmh` 0.4.1 y configuración `actual`. Sin duplicados ni valores faltantes.
+
+**Reproducibilidad.** Las 1 380 corridas de `fijo` y `qlearning_ep` coinciden exactamente (costo y vuelos) con las de la ablación de v0.4.0 (`v0.4.0_colab_e2_gdb_ablacion_30s.csv`). El código es determinista por semilla y v0.4.1 no cambió el algoritmo.
+
+### Resultados
+
+| Selector | Gap medio | Corridas en la BKS | Ranking (Friedman) | s / corrida |
+|---|---|---|---|---|
+| Fijo | **0,52 %** | **67,5 %** | **2,13** | 11,8 |
+| Q-learning ep | 0,57 % | 64,9 % | 2,94 | 11,3 |
+| Aleatorio | 0,58 % | 64,6 % | 3,02 | 11,8 |
+| Ruleta | 0,58 % | 65,8 % | 3,26 | 11,7 |
+| Q-learning | 0,61 % | 63,5 % | 3,65 | 11,6 |
+
+- Friedman: p = 9,2·10⁻⁵.
+- Wilcoxon + Holm: fijo es mejor que Q-learning (p = 0,022), ruleta (p = 0,030) y Q-learning ep (p = 0,048); frente a aleatorio, p = 0,25. Ningún otro par es significativo.
+- Todos los efectos son despreciables (A12 entre 0,48 y 0,53).
+- 11 o 12 de las 23 instancias empatan (todos llegan a la BKS). Frente a fijo, Q-learning ep gana en 1 instancia y pierde en 11; aleatorio gana en 2 y pierde en 9; ruleta y Q-learning no ganan en ninguna.
+- 20 de las 23 instancias alcanzan la BKS en al menos una corrida.
+- Uso de operadores: los selectores que aprenden prefieren `reubicar` (33–39 %) y usan poco `dos_opt` (12–18 %); fijo y aleatorio reparten 25 % a cada uno.
+
+### Lectura para H1
+
+En gdb no hay evidencia a favor de H1: elegir el operador con aprendizaje no reduce la brecha frente a una rotación fija, y el Q-learning original es el peor. Confirma con los 5 selectores lo observado con fijo y Q-learning ep. Las diferencias son de centésimas de punto y con efecto despreciable. La hipótesis de trabajo sigue siendo que, con cuatro vecindarios complementarios e instancias pequeñas, el espacio de decisión es demasiado reducido para que aprender aporte.
+
+### Siguiente paso
+
+1. E2 en instancias más grandes para contrastar H2: `egl` (24 instancias, hasta 190 tareas) con los 5 selectores y 30 semillas, unas 3 600 corridas. Después `val` (34 instancias).
+2. Completar los campos con v0.4.1 (celda 8).
+3. Notebook: el nombre del CSV se deriva del conjunto de instancias, para no mezclar gdb con egl o val en un mismo archivo (ver CHANGELOG).
